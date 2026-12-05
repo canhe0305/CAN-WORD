@@ -1,0 +1,46 @@
+{
+  "originalSha": "5b40fea34d88ff5cf22f9973cc3eb3a2f0172fe47c3894700f07d46891d39f08",
+  "nodes": [
+    {
+      "id": "p-000001",
+      "index": 0,
+      "source": "# 研究计划",
+      "editable": false,
+      "preview": "研究计划",
+      "xmlSha": "0c89e2f0c9b2f9e9c68ee5fcba9fec2513fafb02b552f3826dc678289480b9ae"
+    },
+    {
+      "id": "p-000002",
+      "index": 1,
+      "source": "这是一段可以修改的中文正文。",
+      "editable": false,
+      "preview": "这是一段可以修改的中文正文。",
+      "xmlSha": "faf4dcff3a075add0b99dca2fd71ed0f4307bdd2c8aa8a03ef421bdb28f99806"
+    },
+    {
+      "id": "p-000003",
+      "index": 2,
+      "source": "The **bold** and *italic* examples\\.",
+      "editable": false,
+      "preview": "The bold and italic examples.",
+      "xmlSha": "74b0c97d3c194d7cd12d0641d933426ca19e983c005ed0e8cb9eead4ce5fed60"
+    },
+    {
+      "id": "p-000004",
+      "index": 3,
+      "source": "::pagebreak",
+      "editable": false,
+      "preview": "",
+      "xmlSha": "9a6414915f8b692d0fd0af5bab00175e93dbe78e2ca52e1952a75c1ba2dd1091"
+    },
+    {
+      "id": "p-000005",
+      "index": 4,
+      "source": "第二页。",
+      "editable": false,
+      "preview": "第二页。",
+      "xmlSha": "d2cde33419f92e9949b8b71115b2d17ac769d0685c3cfb8e2a722cb8da3d20bf"
+    }
+  ],
+  "format": "experimental-0.0.1"
+}

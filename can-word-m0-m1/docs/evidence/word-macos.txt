@@ -1,0 +1,21 @@
+{"blocks":8,"diagnostics":[{"action":"resolve-extent","feature":"image-width","lossType":"dynamic-layout","message":"DOCX stores the resolved width in EMU; Markdown retains the percentage.","nodeId":"fig-001","severity":"warning","sourceLocation":[551,686]}],"mode":"strict","operation":"new","reportVersion":"0.1","sourceHash":"9f168570abd3a4da4a903f60a69a90332f61f1dd9eb654d026d099af07e05637","status":"ok","targetFormat":"docx","targetHash":"ad4fe61f4c43d9f201cb61e89e4648ec59fde2212270ce3884dd88d834147cca"}
+Word 16.115.3 opened the document with repair=false and found the expected text; Word exposed one table and resized an editable floating picture of width 204.050003051758 pt in memory
+{"assets":["assets/image-000001.png"],"blocks":8,"diagnostics":[],"mode":"strict","operation":"import","reportVersion":"0.1","sourceHash":"ad4fe61f4c43d9f201cb61e89e4648ec59fde2212270ce3884dd88d834147cca","status":"ok"}
+{"assets":["assets/image-000001.png"],"blocks":8,"changed":[],"diagnostics":[],"mode":"strict","operation":"export","reportVersion":"0.1","sourceHash":"ad4fe61f4c43d9f201cb61e89e4648ec59fde2212270ce3884dd88d834147cca","status":"ok","targetHash":"ad4fe61f4c43d9f201cb61e89e4648ec59fde2212270ce3884dd88d834147cca"}
+Word 16.115.3 opened the document with repair=false and found the expected text
+{"assets":[],"blocks":5,"diagnostics":[{"action":"preserve","feature":"opaque-ooxml","message":"Original package retains this object; strict edits are unavailable.","nodeId":"p-000005","origin":{"xmlBytes":[3253,3369]},"severity":"info"}],"mode":"strict","operation":"import","reportVersion":"0.1","sourceHash":"634deef5ab3a162a3bf67660bec7b6c8d0070313d50f41c5baa42340b00eded7","status":"ok"}
+{"assets":[],"blocks":5,"changed":[],"diagnostics":[{"action":"preserve","feature":"opaque-ooxml","message":"Original package retains this object; strict edits are unavailable.","nodeId":"p-000005","origin":{"xmlBytes":[3253,3369]},"severity":"info"}],"mode":"strict","operation":"export","reportVersion":"0.1","sourceHash":"634deef5ab3a162a3bf67660bec7b6c8d0070313d50f41c5baa42340b00eded7","status":"ok","targetHash":"634deef5ab3a162a3bf67660bec7b6c8d0070313d50f41c5baa42340b00eded7"}
+{"assets":[],"blocks":5,"changed":["p-000002"],"diagnostics":[{"action":"preserve","feature":"opaque-ooxml","message":"Original package retains this object; strict edits are unavailable.","nodeId":"p-000005","origin":{"xmlBytes":[3253,3369]},"severity":"info"}],"mode":"strict","operation":"export","reportVersion":"0.1","sourceHash":"634deef5ab3a162a3bf67660bec7b6c8d0070313d50f41c5baa42340b00eded7","status":"ok","targetHash":"c866273e2914ba4e0b1f49bc942b006631efc9917c6e3abfc48fe22398be3a8a"}
+Word 16.115.3 opened the document with repair=false and found the expected text
+{"assets":[],"blocks":5,"diagnostics":[{"action":"preserve","feature":"opaque-ooxml","message":"Original package retains this object; strict edits are unavailable.","nodeId":"p-000005","origin":{"xmlBytes":[3253,3369]},"severity":"info"}],"mode":"strict","operation":"import","reportVersion":"0.1","sourceHash":"a4809868625069a4121fbff087a9ff49e875fe59da96a7d68ab59cc21bb463f1","status":"ok"}
+Local patch matched exactly; 14 non-main parts remained byte-identical
+/Users/canheyang/Documents/GitHub/CAN-WORD/can-word-m0-m1/target/verify-161448/verify-161448-rich.docx: 0 validation error(s)
+/Users/canheyang/Documents/GitHub/CAN-WORD/can-word-m0-m1/target/verify-161448/verify-161448-native.docx: 0 validation error(s)
+/Users/canheyang/Documents/GitHub/CAN-WORD/can-word-m0-m1/target/verify-161448/verify-161448-patched.docx: 0 validation error(s)
+/Users/canheyang/Documents/GitHub/CAN-WORD/can-word-m0-m1/target/verify-161448/verify-161448-resaved.docx: 0 validation error(s)
+634deef5ab3a162a3bf67660bec7b6c8d0070313d50f41c5baa42340b00eded7  verify-161448-native-same.docx
+634deef5ab3a162a3bf67660bec7b6c8d0070313d50f41c5baa42340b00eded7  verify-161448-native.docx
+c866273e2914ba4e0b1f49bc942b006631efc9917c6e3abfc48fe22398be3a8a  verify-161448-patched.docx
+a4809868625069a4121fbff087a9ff49e875fe59da96a7d68ab59cc21bb463f1  verify-161448-resaved.docx
+ad4fe61f4c43d9f201cb61e89e4648ec59fde2212270ce3884dd88d834147cca  verify-161448-rich-same.docx
+ad4fe61f4c43d9f201cb61e89e4648ec59fde2212270ce3884dd88d834147cca  verify-161448-rich.docx

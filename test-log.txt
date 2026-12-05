@@ -1,0 +1,16 @@
+test_new_roundtrip (test_roundtrip.Tests.test_new_roundtrip) ... ok
+test_patch_preserves_parts (test_roundtrip.Tests.test_patch_preserves_parts) ... ok
+test_refuse_deleted_anchor_block (test_roundtrip.Tests.test_refuse_deleted_anchor_block) ... ok
+test_refuse_dtd (test_roundtrip.Tests.test_refuse_dtd) ... ok
+test_refuse_duplicate_id (test_roundtrip.Tests.test_refuse_duplicate_id) ... ok
+test_refuse_opaque_edit (test_roundtrip.Tests.test_refuse_opaque_edit) ... ok
+test_refuse_overwrite (test_roundtrip.Tests.test_refuse_overwrite) ... ok
+test_refuse_unknown_directive (test_roundtrip.Tests.test_refuse_unknown_directive) ... ok
+test_refuse_zip_traversal (test_roundtrip.Tests.test_refuse_zip_traversal) ... ok
+test_source_map_tampering (test_roundtrip.Tests.test_source_map_tampering) ... ok
+test_unchanged (test_roundtrip.Tests.test_unchanged) ... ok
+
+----------------------------------------------------------------------
+Ran 11 tests in 0.445s
+
+OK

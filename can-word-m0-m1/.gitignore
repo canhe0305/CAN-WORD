@@ -1,0 +1,6 @@
+/target/
+/.venv/
+__pycache__/
+.DS_Store
+/tools/OpenXmlCheck/bin/
+/tools/OpenXmlCheck/obj/

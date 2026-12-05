@@ -1,0 +1,37 @@
+{
+  "environment": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.13.5",
+  "fixture_sha256": "1f550088facfd725812f9432261f2a4be06d62064246e8297c6e3bf6297ae086",
+  "fixture_bytes": 39679,
+  "paragraphs": 1000,
+  "runs": 5,
+  "samples_ms": {
+    "import": [
+      119.26228399988759,
+      93.97097900000517,
+      98.97958500005188,
+      96.69774599979064,
+      91.24435300009281
+    ],
+    "unchanged_export": [
+      127.25665000016306,
+      107.31959999975516,
+      112.61058400032198,
+      109.13285800006634,
+      104.23425399994812
+    ],
+    "one_paragraph_export": [
+      132.11253999998007,
+      131.7884810000578,
+      131.32918300016172,
+      127.54765399995449,
+      123.00713499962512
+    ]
+  },
+  "median_ms": {
+    "import": 96.69774599979064,
+    "unchanged_export": 109.13285800006634,
+    "one_paragraph_export": 131.32918300016172
+  },
+  "limitations": "Python reference only; not 100-page rich fixture; no UI, rendering, Rust or Word timing."
+}

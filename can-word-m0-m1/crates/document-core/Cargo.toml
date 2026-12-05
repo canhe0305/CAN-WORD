@@ -1,0 +1,6 @@
+[package]
+name = "can-document-core"
+version = "0.0.1"
+edition = "2021"
+[dependencies]
+unicode-segmentation = "1.13.3"

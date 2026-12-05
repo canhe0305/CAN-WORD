@@ -1,0 +1,8 @@
+[workspace]
+members = ["crates/document-core", "crates/format", "crates/ooxml", "crates/cli"]
+resolver = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

@@ -1,0 +1,9 @@
+[package]
+name = "can-format"
+version = "0.0.1"
+edition = "2021"
+
+[dependencies]
+can-document-core = { path = "../document-core" }
+pulldown-cmark = { version = "0.13.6", default-features = false }
+yaml-rust2 = { version = "0.13.2", default-features = false }

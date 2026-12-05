@@ -1,0 +1,3 @@
+tools/interrupted_write.sh: line 11: 73620 Filesize limit exceeded: 25   ( ulimit -c 0 && ulimit -f 1 && exec "$canword" export "$root/examples/imported" --out "$scratch/failed.docx" ) > /dev/null 2>&1
+{"assets":[],"blocks":5,"changed":[],"diagnostics":[],"mode":"strict","operation":"export","reportVersion":"0.1","sourceHash":"5b40fea34d88ff5cf22f9973cc3eb3a2f0172fe47c3894700f07d46891d39f08","status":"ok","targetHash":"5b40fea34d88ff5cf22f9973cc3eb3a2f0172fe47c3894700f07d46891d39f08"}
+Interrupted staged export exit code 153; no target exposed, original SHA-256 preserved, retry byte-identical.
