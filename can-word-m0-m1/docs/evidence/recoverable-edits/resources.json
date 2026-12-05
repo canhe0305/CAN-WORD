@@ -1,0 +1,41 @@
+{
+  "platform": "aarch64-apple-darwin",
+  "platformDetails": {
+    "os": "ProductName:\t\tmacOS\nProductVersion:\t\t26.3.1\nProductVersionExtra:\t(a)\nBuildVersion:\t\t25D771280a",
+    "model": "Mac17,3",
+    "memoryBytes": 25769803776
+  },
+  "rustc": "rustc 1.96.0 (ac68faa20 2026-05-25)\nbinary: rustc\ncommit-hash: ac68faa20c58cbccd01ee7208bf3b6e93a7d7f96\ncommit-date: 2026-05-25\nhost: aarch64-apple-darwin\nrelease: 1.96.0\nLLVM version: 22.1.2",
+  "cargo": "cargo 1.96.0 (30a34c682 2026-05-25)",
+  "profile": "release: opt-level=3, lto=true, codegen-units=1, strip=true",
+  "lockSha256": "1ae4cbbb15643c0d58e625539f28fa2ed9a050023951246e298d7edcb791b4c9",
+  "binaries": {
+    "emptyProbe": {
+      "logicalBytes": 302592,
+      "allocatedBytes": 303104,
+      "sha256": "07eb717ff1291fe8565c9db7d74b5929159aa74629df35939c69bfdde4f87213"
+    },
+    "coreProbe": {
+      "logicalBytes": 368992,
+      "allocatedBytes": 372736,
+      "sha256": "c23c4ea68bc63dd8bcb39e4f87295f85b90d6299e4201465879d5fbc5ccfc81a"
+    },
+    "canwordCli": {
+      "logicalBytes": 1792528,
+      "allocatedBytes": 1794048,
+      "sha256": "abad5ff7c51bc79374fd3c00b126c6b0a291da9a9835689dca8352a93769c5f5"
+    }
+  },
+  "coreMinusEmptyBytes": 66400,
+  "coreBudgetBytes": 10485760,
+  "installationMeasured": false,
+  "dynamicLibraries": {
+    "can-document-core": [
+      "\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)"
+    ],
+    "canword": [
+      "\t/usr/lib/libiconv.2.dylib (compatibility version 7.0.0, current version 7.0.0)",
+      "\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)"
+    ]
+  }
+}

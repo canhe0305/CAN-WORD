@@ -22,6 +22,32 @@ word "$dir/$word_name-rich.docx" '这里是显式分页后的内容。' --object
 "$canword" export "$dir/rich-project" --out "$dir/$word_name-rich-same.docx"
 cmp "$dir/$word_name-rich.docx" "$dir/$word_name-rich-same.docx"
 
+"$canword" status "$dir/rich-project"
+cat > "$dir/patch.json" <<'JSON'
+{"edits":[{"id":"p-000007","text":"这一段通过可恢复的保存事务写入。"}]}
+JSON
+"$canword" apply "$dir/rich-project" --base 0 --patch "$dir/patch.json"
+"$canword" status "$dir/rich-project"
+"$canword" recover "$dir/rich-project"
+"$canword" export "$dir/rich-project" --out "$dir/$word_name-rich-edited.docx"
+word "$dir/$word_name-rich-edited.docx" '这一段通过可恢复的保存事务写入。' --objects
+python3 - "$dir/$word_name-rich.docx" "$dir/$word_name-rich-edited.docx" <<'PYCODE'
+import sys
+from zipfile import ZipFile
+
+with ZipFile(sys.argv[1]) as source, ZipFile(sys.argv[2]) as patched:
+    main = "word/document.xml"
+    assert sorted(source.namelist()) == sorted(patched.namelist())
+    for name in source.namelist():
+        expected = source.read(name)
+        if name == main:
+            old = "这里是显式分页后的内容。".encode()
+            assert expected.count(old) == 1
+            expected = expected.replace(old, "这一段通过可恢复的保存事务写入。".encode())
+        assert expected == patched.read(name), name
+    print(f"Transactional edit matched exactly; {len(source.namelist()) - 1} non-main parts including the image remained byte-identical")
+PYCODE
+
 cp examples/example.docx "$dir/$word_name-native.docx"
 word "$dir/$word_name-native.docx" '研究计划' 2 'Word native source text.'
 "$canword" import "$dir/$word_name-native.docx" --out "$dir/native-project"
@@ -59,7 +85,8 @@ with ZipFile(sys.argv[1]) as source, ZipFile(sys.argv[2]) as patched:
     print(f"Local patch matched exactly; {len(source.namelist()) - 1} non-main parts remained byte-identical")
 PY
 
-"$sdk" run --project tools/OpenXmlCheck -- "$dir/$word_name-rich.docx" "$dir/$word_name-native.docx"     "$dir/$word_name-patched.docx" "$dir/$word_name-resaved.docx"
+"$sdk" run --project tools/OpenXmlCheck -- "$dir/$word_name-rich.docx" "$dir/$word_name-rich-edited.docx" \
+    "$dir/$word_name-native.docx" "$dir/$word_name-patched.docx" "$dir/$word_name-resaved.docx"
 shasum -a 256 "$dir"/*.docx | while read -r digest file; do
     printf "%s  %s\n" "$digest" "$(basename "$file")"
 done

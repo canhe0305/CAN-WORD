@@ -1,5 +1,13 @@
 # Can.word 开发记录
 
+## 2026-12-05 · M0 可恢复保存
+
+- 新增 `canword apply`、`status` 和 `recover`。补丁针对已提交的 revision，交给 Rust 核心验证整批 UTF-16 文本操作，并在提交前做严格的 DOCX 回写验证。连续两次 CLI 编辑可以跨进程读取并进一步导出。晚到的外部工作草稿保留，旧基准版本和正在进行的写入报告冲突。 [协议决策](adr/0004-recoverable-edits.md)
+- 在 macOS arm64 / Rust 1.96.0 实际启动子进程写入，分别在快照写入过半、快照落盘、日志落盘、工作文件移出、提交指针发布及工作文件发布六处终止进程。提交前恢复旧版本并可重试，提交后恢复新版本。覆盖同时打开的写入方、发布前后的外部草稿、无效 UTF-16 边界整批拒绝及早期示例的 revision 0。32 项 Rust 测试、Clippy、Release 构建及 Windows x64 目标交叉类型检查通过。测试驱动仅由子进程调用。 [测试日志](docs/evidence/recoverable-edits/tests.txt)
+- 使用 `tools/word_smoke.sh` 对图文样例执行事务修改、重开、恢复和 DOCX 输出。Word 16.115.3 读到新正文，找到一张仍可调整尺寸的浮动图片与一张表格。图文样例的 5 个非主部件逐字节一致。五份 DOCX 各有 0 项 Open XML SDK 校验错误。 [Word 日志](docs/evidence/recoverable-edits/word-macos.txt)
+- macOS Release 核心探针仍为 368,992 B。CLI 为 1,792,528 B，较上一轮增加 132,544 B。Cargo.lock 无变化。 [资源报告](docs/evidence/recoverable-edits/resources.json)
+- A02/A03、T23 的纯文本事务、并发冲突和这些进程中断窗口已有证据。完整门槛继续开放，含结构编辑、外部草稿合并、历史资源治理、真实磁盘满、断电和 Windows 原生恢复。 [任务清单](TASKS.md)
+
 ## 2026-12-05 · M0 Markdown 序列化
 
 - 在格式模块增加顶层无损字节索引，覆盖前置元数据、块 ID、正文块、空白和解析器未返回为正文块的源区间。引用定义、注释、代码围栏和未知指令保留。原有 `Document::source()` 提供原始字节。

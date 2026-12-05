@@ -11,7 +11,7 @@ const MAP_LIMIT: usize = 16 * 1024 * 1024;
 const MAP_PATH: &str = ".can/source-map.json";
 const MANIFEST_PATH: &str = ".can/manifest.json";
 const ORIGINAL_PATH: &str = ".can/original.docx";
-const MARKDOWN_PATH: &str = "document.md";
+pub const MARKDOWN_PATH: &str = "document.md";
 const VERSION: &str = "0.1";
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -190,12 +190,46 @@ pub fn export(project: &Path, output: Option<&Path>) -> Result<Value> {
 }
 
 fn prepare_export(project: &Path) -> Result<Export> {
+    let markdown = read_within(project, Path::new(MARKDOWN_PATH), MAX_MARKDOWN)?;
+    prepare_markdown(project, markdown)
+}
+
+/// Validate a proposed Markdown snapshot through the existing strict DOCX export boundary.
+pub fn verify_edit(project: &Path, markdown: Vec<u8>) -> Result<Vec<u8>> {
+    Ok(prepare_markdown(project, markdown)?.markdown)
+}
+
+/// Reconstruct revision zero of an imported project without adopting its working draft.
+pub fn initial_markdown(project: &Path) -> Result<Vec<u8>> {
+    let original = read_within(project, Path::new(ORIGINAL_PATH), MAX_PACKAGE)?;
+    let projection = Package::read(&original)?.project()?;
+    let markdown = match fs::symlink_metadata(project.join(MANIFEST_PATH)) {
+        Ok(_) => projection.markdown(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let bytes = read_within(project, Path::new(MAP_PATH), MAP_LIMIT)?;
+            let legacy: LegacyMap = serde_json::from_slice(&bytes)
+                .map_err(|_| "incomplete project: missing commit manifest")?;
+            use std::fmt::Write;
+            let mut markdown = String::new();
+            for (index, node) in legacy.nodes.iter().enumerate() {
+                if index > 0 {
+                    markdown.push('\n');
+                }
+                writeln!(markdown, "<!-- can:id={} -->\n{}", node.id, node.source)?;
+            }
+            markdown
+        }
+        Err(error) => return Err(error.into()),
+    };
+    verify_edit(project, markdown.into_bytes())
+}
+
+fn prepare_markdown(project: &Path, markdown: Vec<u8>) -> Result<Export> {
     let original = read_within(project, Path::new(ORIGINAL_PATH), MAX_PACKAGE)?;
     let source_sha = sha(&original);
     let package = Package::read(&original)?;
     let projection = package.project()?;
     let map = read_within(project, Path::new(MAP_PATH), MAP_LIMIT)?;
-    let markdown = read_within(project, Path::new(MARKDOWN_PATH), MAX_MARKDOWN)?;
     let source = std::str::from_utf8(&markdown)?;
     let document = Document::parse(source)?;
     // Unrepresented additions such as reference definitions must not disappear on export.

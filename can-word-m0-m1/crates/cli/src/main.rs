@@ -1,4 +1,5 @@
 mod project;
+mod revisions;
 mod storage;
 
 use can_format::{Document, Inline, Kind, MAX_MARKDOWN};
@@ -14,6 +15,9 @@ const HELP: &str = "Can.word headless conversion prototype
   canword import input.docx --out project/
   canword new document.md --out output.docx
   canword format document.md --out formatted.md
+  canword status project/ [--json]
+  canword apply project/ --base REV --patch changes.json [--json]
+  canword recover project/ [--json]
   canword export project/ --format docx --mode strict --out output.docx
   canword validate document.md|project/ [--json]
   canword inspect input.docx|project/ [--json]
@@ -44,6 +48,7 @@ fn main() {
             println!("{report}");
         }
         Err(error) => {
+            let conflict = error.downcast_ref::<revisions::Conflict>();
             let location = error
                 .downcast_ref::<can_format::Error>()
                 .and_then(|error| error.range.as_ref())
@@ -51,14 +56,15 @@ fn main() {
             println!(
                 "{}",
                 json!({
-                    "reportVersion": "0.1", "operation": operation, "mode": mode, "status": "error",
+                    "reportVersion": "0.1", "operation": operation, "mode": mode, "status": if conflict.is_some() { "conflict" } else { "error" },
                     "diagnostics": [{
                         "severity": "error", "action": "blocked", "feature": "conversion",
-                        "message": error.to_string(), "sourceLocation": location
+                        "message": error.to_string(), "sourceLocation": location,
+                        "code": conflict.map(|item| item.code), "draftBackup": conflict.and_then(|item| item.backup.as_ref())
                     }]
                 })
             );
-            std::process::exit(1);
+            std::process::exit(if conflict.is_some() { 3 } else { 1 });
         }
     }
 }
@@ -66,7 +72,15 @@ fn main() {
 fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Value> {
     if !matches!(
         operation,
-        "import" | "new" | "format" | "export" | "validate" | "inspect"
+        "import"
+            | "new"
+            | "format"
+            | "export"
+            | "validate"
+            | "inspect"
+            | "apply"
+            | "status"
+            | "recover"
     ) {
         return Err("unknown or missing command; run canword --help".into());
     }
@@ -75,7 +89,9 @@ fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Valu
     while let Some(option) = args.next() {
         let flag = option.to_str().ok_or("option must be UTF-8")?;
         let option = match flag {
-            "--out" | "--format" | "--mode" => args.next().ok_or("missing option value")?,
+            "--out" | "--format" | "--mode" | "--base" | "--patch" => {
+                args.next().ok_or("missing option value")?
+            }
             "--json" => OsString::new(),
             _ => return Err(format!("unknown option: {flag}").into()),
         };
@@ -95,7 +111,21 @@ fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Valu
     {
         return Err("supported output is --format docx --mode strict".into());
     }
-    if !options.is_empty() || out.is_some() && matches!(operation, "validate" | "inspect") {
+    if operation == "apply" {
+        let base = options.remove("--base").ok_or("--base is required")?;
+        let base = base.to_str().ok_or("revision must be UTF-8")?.parse()?;
+        let patch = options
+            .remove("--patch")
+            .map(PathBuf::from)
+            .ok_or("--patch is required")?;
+        if !options.is_empty() || out.is_some() {
+            return Err("unexpected option for apply".into());
+        }
+        return revisions::apply(&path, base, &patch);
+    }
+    if !options.is_empty()
+        || out.is_some() && matches!(operation, "validate" | "inspect" | "status" | "recover")
+    {
         return Err("unexpected option for the selected command".into());
     }
 
@@ -108,6 +138,8 @@ fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Valu
         "validate" if path.is_dir() => project::export(&path, None),
         "validate" => new_document(&path, None),
         "inspect" => project::inspect(&path),
+        "status" => revisions::status(&path),
+        "recover" => revisions::recover(&path),
         _ => unreachable!(),
     }
 }

@@ -160,6 +160,13 @@ impl Core {
         Self::with_history_limit(blocks, 64)
     }
 
+    /// Rehydrate an already validated committed snapshot at its durable revision.
+    pub fn at_revision(blocks: Vec<Block>, revision: Revision) -> Result<Self, Error> {
+        let mut core = Self::new(blocks)?;
+        core.current.revision = revision;
+        Ok(core)
+    }
+
     pub fn with_history_limit(blocks: Vec<Block>, history_limit: usize) -> Result<Self, Error> {
         let mut slots = BTreeMap::new();
         let mut order = Vec::with_capacity(blocks.len());

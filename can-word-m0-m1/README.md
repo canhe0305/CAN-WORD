@@ -30,6 +30,21 @@ target/release/canword format examples/example.md --out examples/example.formatt
 
 格式化输出到新文件并保留原稿。当前规则统一 CRLF、选定单行标题、分页指令和块间连续空行。候选输出重新解析并核对语义。若常规改写会改变解析结果，命令会保留原结构并报告诊断。包含相对资源路径的 Markdown 可以输出到原稿同目录继续使用同一资源。
 
+## 版本化编辑与恢复
+
+在已导入的项目里查看 revision。补丁里的 `id` 取自 `document.md` 中的块 ID。省略 `range` 表示替换整段纯文本；给出范围时使用半开 UTF-16 偏移，并遵守字素边界。
+
+```sh
+target/release/canword status /tmp/canword-project
+cat > /tmp/canword-change.json <<'JSON'
+{"edits":[{"id":"p-000002","text":"这里是本次提交的正文。"}]}
+JSON
+target/release/canword apply /tmp/canword-project --base 0 --patch /tmp/canword-change.json
+target/release/canword recover /tmp/canword-project
+```
+
+将 `--base` 设为 `status` 返回的 revision。过期版本、正在运行的事务及外部草稿会报告冲突，退出码为 3。正常重开可以用 `status` 查看已提交状态。中断后用 `recover` 恢复发布，原路径已有的外部草稿会保留。JSON 中的 `committedMarkdown` 与 `draftBackup` 是项目内的相对路径。
+
 ## 验证
 
 ```sh
