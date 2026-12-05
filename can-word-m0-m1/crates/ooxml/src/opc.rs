@@ -168,7 +168,7 @@ impl Package {
         self.relationships.get(owner)?.get(id)
     }
 
-    pub(crate) fn protected_for_edits(&self) -> Result<bool> {
+    pub fn protected_for_edits(&self) -> Result<bool> {
         let Some(rels) = self.relationships.get(&self.main) else {
             return Ok(false);
         };

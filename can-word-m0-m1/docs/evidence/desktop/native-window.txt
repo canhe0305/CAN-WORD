@@ -1,0 +1,5 @@
+Native macOS window observed: opened Sample.canword at revision 1, selected the final editable paragraph, entered Chinese text, used Command+S, observed revision 2 and exported Desktop-UI-edited.docx.
+-rw-------@ 1 canheyang  staff  6320 Dec  5 16:56 /Users/canheyang/Documents/GitHub/CAN-WORD/can-word-m0-m1/target/desktop/smoke-165401/Desktop-UI-edited.docx
+{"committedMarkdown":".can/edits/r2-62a36053ccce56f71dccc7fa2382e336353c4562e7eee6d52414838616cd7b2b.md","diagnostics":[],"draft":"clean","draftBackup":null,"markdownSha256":"62a36053ccce56f71dccc7fa2382e336353c4562e7eee6d52414838616cd7b2b","mode":"strict","operation":"status","recoveryPending":false,"reportVersion":"0.1","revision":2,"status":"ok"}
+Word 16.115.3 opened the document with repair=false and found the expected text; Word exposed one table and resized an editable floating picture of width 204.050003051758 pt in memory
+/Users/canheyang/Documents/GitHub/CAN-WORD/can-word-m0-m1/target/desktop/smoke-165401/Desktop-UI-edited.docx: 0 validation error(s)

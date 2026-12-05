@@ -2,6 +2,18 @@
 
 Can.word 使用 Markdown 作为原生工作格式，通过 Rust CLI 导入、检查和生成 DOCX。当前实现覆盖 M0/M1 的 headless 转换切片。长期桌面功能、排版引擎及阶段门槛见 [v0.3 白皮书](docs/spec-v0.3/WHITEPAPER.md) 和 [GATES](docs/spec-v0.3/GATES.md)。
 
+## Mac 桌面原型
+
+目前可导入 DOCX 或打开 Can.word 项目，浏览文档结构、预览图片和表格，选中纯文本段落或标题进行编辑，保存后导出 DOCX。macOS 原生界面可在本机离线使用。分页引擎和 Windows 界面仍在开发范围内。
+
+```sh
+app="$HOME/Library/Application Support/Can.word/Builds/Can.word.app"
+sh tools/build_desktop.sh "$app"
+open "$app"
+```
+
+应用输出需为新路径。使用 Apple Silicon 上的 Swift 工具链与 Rust；建议选择本机非同步目录，避免 File Provider 元数据影响应用签名。应用通过本机临时签名运行。
+
 ## 本地构建和转换
 
 从本目录执行。使用 Rust/Cargo 1.96.0 验证过以下命令，输出路径需为新路径。

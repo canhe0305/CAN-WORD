@@ -1,0 +1,3 @@
+Verified desktop import, typed draft, revision save, reload and DOCX export.
+Word 16.115.3 opened the document with repair=false and found the expected text; Word exposed one table and resized an editable floating picture of width 204.050003051758 pt in memory
+/Users/canheyang/Documents/GitHub/CAN-WORD/can-word-m0-m1/target/desktop/smoke-165401/Desktop-edited.docx: 0 validation error(s)

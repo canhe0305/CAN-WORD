@@ -1,5 +1,13 @@
 # Can.word 开发记录
 
+## 2026-12-05 · macOS 桌面原型
+
+- 构建 SwiftUI/AppKit 窗口与本机 Rust 引擎。支持打开项目、导入 DOCX、查看提交快照、编辑可回写的纯文本块、版本化保存、恢复和导出。图片、表格及手动分页符在画布中预览。存量 CLI 工作流保留，新增 `view` 与按已提交 revision 导出的 `export --base`。 [桌面边界及分发 ADR](adr/0005-macos-desktop-prototype.md)
+- 调试包流程测试通过导入、暂存编辑、保存、用新桌面状态重新打开及导出。另在实际 release Mac 窗口选中末段、粘贴中文、按 ⌘S 保存到 revision 2，并从导出对话框输出 DOCX。两个导出样例都经 Word 16.115.3 打开，识别正确正文、一张表和一张可调整尺寸的浮动图片，Open XML SDK 各返回 0 项结构错误。新窗口测试没有覆盖中文输入法组合输入。 [桌面工作流](docs/evidence/desktop/workflow.txt) · [实际窗口与 Word](docs/evidence/desktop/native-window.txt)
+- Apple Silicon macOS 26.3.1 (a)，Swift 6.2.4，Rust 1.96.0。33 项 Rust 测试和 Clippy 通过，Windows x64 目标完成交叉类型检查。 [测试日志](docs/evidence/desktop/tests.txt)
+- 本地非同步目录的 arm64 应用包逻辑大小 2,998,942 B，磁盘占用 2,936 KiB。应用启动前后通过严格临时签名校验。工作区实验包曾因 File Provider 添加 FinderInfo 而无法通过严格校验，交付包已放到本机 Application Support。 [应用包清单](docs/evidence/desktop/bundle.txt)
+- 此轮完成桌面编辑第一条可运行路径。Windows 界面、连续分页、精确浮动图环绕、PDF、更多富文本编辑以及外部草稿审阅与合并仍待实现。M0/M1 完整门槛保持开放。
+
 ## 2026-12-05 · M0 可恢复保存
 
 - 新增 `canword apply`、`status` 和 `recover`。补丁针对已提交的 revision，交给 Rust 核心验证整批 UTF-16 文本操作，并在提交前做严格的 DOCX 回写验证。连续两次 CLI 编辑可以跨进程读取并进一步导出。晚到的外部工作草稿保留，旧基准版本和正在进行的写入报告冲突。 [协议决策](adr/0004-recoverable-edits.md)

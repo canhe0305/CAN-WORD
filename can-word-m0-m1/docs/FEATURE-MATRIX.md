@@ -5,7 +5,8 @@ P 保留 · I 导入 · E 可视编辑 · X 导出 · V 视觉验证 · A Agent 
 
 | 功能与当前范围 | P | I | E | X | V | A | 证据或后续 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 单行正文、标题、粗斜与删除线、单一纯文本节点修改 | tested | tested | unsupported | tested | unsupported | tested | CLI、Word 打开和正文修改 |
+| 单一纯文本正文节点修改 | tested | tested | tested | tested | unsupported | tested | Mac 窗口编辑，保存后导出并在 Word 打开 |
+| 标题、粗斜与删除线 | tested | tested | experimental | tested | unsupported | experimental | 当前 Mac 编辑只覆盖可回写的纯文本块 |
 | 命名样式、查找替换、撤销、剪贴板、文件管理 | experimental | experimental | unsupported | experimental | unsupported | experimental | 内置段落样式和核心历史 |
 | 单层连续条目及 HTTP(S)/mailto 链接 | tested | tested | unsupported | tested | unsupported | experimental | 列表和关系 XML |
 | 显式分页与单节纸张/边距 | tested | tested | unsupported | tested | unsupported | experimental | 页断点与 page 元数据 |

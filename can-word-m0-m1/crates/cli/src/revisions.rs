@@ -278,27 +278,33 @@ fn summary(
 }
 
 pub fn status(project: &Path) -> Result<Value> {
+    Ok(snapshot(project)?.1)
+}
+
+pub fn snapshot(project: &Path) -> Result<(Vec<u8>, Value)> {
     let initialized =
         read_optional(project, &Path::new(DIRECTORY).join(HEAD), RECORD_LIMIT)?.is_some();
     if initialized {
         let directory = within(project, Path::new(DIRECTORY))?;
-        let (head, _) = committed(&directory)?;
+        let (head, markdown) = committed(&directory)?;
         let pending = pending_in(&directory)?;
         let backup = pending
             .as_ref()
             .map(|pending| pending.backup())
             .transpose()?
             .map(|path| Path::new(DIRECTORY).join(path));
-        summary(
+        let report = summary(
             "status",
             project,
             &head,
             pending.is_some(),
             backup.as_deref(),
-        )
+        )?;
+        Ok((markdown, report))
     } else {
         let markdown = project::initial_markdown(project)?;
-        summary("status", project, &Head::new(0, &markdown), false, None)
+        let report = summary("status", project, &Head::new(0, &markdown), false, None)?;
+        Ok((markdown, report))
     }
 }
 

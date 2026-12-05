@@ -1,0 +1,29 @@
+    Finished `release` profile [optimized] target(s) in 0.28s
+[0/1] Planning build
+Building for production...
+[0/2] Write swift-version--1AB21518FC5DEDBE.txt
+Build complete! (0.38s)
+/Users/canheyang/Library/Application Support/Can.word/Builds/.canword-build.VX8m5g/Can.word.app/Contents/MacOS/canword-engine: replacing existing signature
+/Users/canheyang/Library/Application Support/Can.word/Builds/.canword-build.VX8m5g/Can.word.app: replacing existing signature
+Built /Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app
+--prepared:/Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/MacOS/canword-engine
+--validated:/Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/MacOS/canword-engine
+/Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app: valid on disk
+/Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app: satisfies its Designated Requirement
+--prepared:/Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/MacOS/canword-engine
+--validated:/Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/MacOS/canword-engine
+/Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app: valid on disk
+/Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app: satisfies its Designated Requirement
+/Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/MacOS/CanWord:        Mach-O 64-bit executable arm64
+/Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/MacOS/canword-engine: Mach-O 64-bit executable arm64
+Allocated KiB: 2936
+Logical bytes by file
+2432 /Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/_CodeSignature/CodeResources
+1179008 /Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/MacOS/CanWord
+1816672 /Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/MacOS/canword-engine
+830 /Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/Info.plist
+File hashes
+af1fcede522f43668a7bf10c293bf17fe28d9ac8351606648fd79dd1531a21a0  /Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/_CodeSignature/CodeResources
+c1e61be11c5e4914aa9dc1b26ee443b07ebf9f085e0eacb23bad57768c36036b  /Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/MacOS/CanWord
+ae74fa40116a5bd490d9187dcb037d664b5516430c22d0fd1f1914b7f97712f7  /Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/MacOS/canword-engine
+ad374ec967e15e58936ce303d1449c2a8105c8479b65160c989972da862cea3e  /Users/canheyang/Library/Application Support/Can.word/Builds/Can.word.app/Contents/Info.plist

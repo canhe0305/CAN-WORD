@@ -310,3 +310,73 @@ fn markdown_format_rejects_invalid_syntax_and_keeps_existing_files() {
     assert_eq!(read(&output), "keep\n");
     assert_eq!(read(&source), "##   标题\n");
 }
+
+#[test]
+fn desktop_view_exposes_committed_content_and_guards_export_revision() {
+    let temp = TempDir::new().unwrap();
+    let source = example("docs/spec-v0.3/reference-v0.1/example/document.md");
+    let original = temp.path().join("desktop.docx");
+    let project = temp.path().join("project");
+    exec("new", &source, &original, true);
+    exec("import", &original, &project, true);
+
+    let read_view = || command(&[Path::new("view"), &project], true);
+    let view = read_view();
+    let blocks = view["blocks"].as_array().unwrap();
+    assert_eq!(view["revision"], 0);
+    assert!(blocks.iter().any(|block| block["kind"] == "heading"));
+    assert!(blocks
+        .iter()
+        .any(|block| { block["kind"] == "image" && block["images"][0]["anchor"] == "p-000002" }));
+    assert!(blocks
+        .iter()
+        .any(|block| { block["kind"] == "table" && block["rows"][0][0]["span"] == 2 }));
+    assert!(blocks
+        .iter()
+        .any(|block| block["id"] == "p-000007" && block["editable"] == true));
+    assert!(blocks
+        .iter()
+        .any(|block| block["id"] == "p-000003" && block["editable"] == false));
+
+    let output = temp.path().join("committed.docx");
+    let export = |revision: &str, succeeded| {
+        command(
+            &[
+                Path::new("export"),
+                &project,
+                Path::new("--base"),
+                Path::new(revision),
+                Path::new("--out"),
+                &output,
+            ],
+            succeeded,
+        )
+    };
+    export("1", false);
+    assert!(!output.exists());
+    let markdown = project.join("document.md");
+    let working = read(&markdown);
+    fs::write(
+        &markdown,
+        working.replace("这里是显式分页后的内容。", "外部草稿。"),
+    )
+    .unwrap();
+
+    let view = read_view();
+    assert_eq!(view["draft"], "modified");
+    assert!(view["blocks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|block| block["editable"] == false));
+    assert!(view["blocks"].as_array().unwrap().iter().any(|block| {
+        block["id"] == "p-000007" && block["text"] == "这里是显式分页后的内容。"
+    }));
+    export("0", false);
+    assert!(!output.exists());
+
+    fs::write(markdown, working).unwrap();
+    let report = export("0", true);
+    assert_eq!(report["revision"], 0);
+    assert_eq!(fs::read(output).unwrap(), fs::read(original).unwrap());
+}

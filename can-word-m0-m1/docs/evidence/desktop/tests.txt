@@ -1,0 +1,98 @@
+rustc 1.96.0 (ac68faa20 2026-05-25)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.24s
+     Running unittests src/main.rs (target/debug/deps/canword-ab4801b2034f9d27)
+
+running 4 tests
+test revisions::tests::crash_worker ... ignored, subprocess driver for crash tests
+test revisions::tests::a_concurrent_working_draft_survives_precommit_recovery ... ok
+test revisions::tests::delayed_external_save_is_kept_when_the_commit_has_already_advanced ... ok
+test revisions::tests::killed_workers_recover_at_each_publication_boundary_and_can_retry ... ok
+
+test result: ok. 3 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 2.90s
+
+     Running tests/revisions.rs (target/debug/deps/revisions-3246556bdb819b5a)
+
+running 4 tests
+test a_first_edit_never_adopts_the_existing_working_draft ... ok
+test invalid_utf16_boundary_rejects_the_whole_batch ... ok
+test stale_revision_and_external_draft_conflict_have_no_partial_edits ... ok
+test commits_apply_through_core_and_survive_reopen_and_export ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.19s
+
+     Running tests/roundtrip.rs (target/debug/deps/roundtrip-7ab724edc36cb15d)
+
+running 10 tests
+test rejects_symlink_assets_and_relative_traversal ... ok
+test markdown_format_rejects_invalid_syntax_and_keeps_existing_files ... ok
+test markdown_format_matches_docx_generation_and_is_idempotent ... ok
+test legacy_import_export_is_unchanged ... ok
+test inline_png_lists_and_gfm_table_project_as_objects ... ok
+test blocks_opaque_asset_and_metadata_changes ... ok
+test reference_example_roundtrip_preserves_xml_and_media ... ok
+test competing_exports_cannot_replace_the_winner ... ok
+test desktop_view_exposes_committed_content_and_guards_export_revision ... ok
+test incomplete_import_and_existing_destination_are_rejected ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.39s
+
+     Running unittests src/lib.rs (target/debug/deps/can_document_core-25d6c55641529926)
+
+running 4 tests
+test tests::range_changes_replay_and_share_untouched_nodes ... ok
+test tests::refuses_partial_graphemes ... ok
+test tests::atomic_and_stale ... ok
+test tests::history ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/main.rs (target/debug/deps/can_document_core-90e5f98666e8a119)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/lib.rs (target/debug/deps/can_format-692fb68c611fa280)
+
+running 9 tests
+test tests::preserves_source_and_commonmark_spans ... ok
+test serialization::tests::commonmark_rules_and_setext_headings_are_not_yaml_mappings ... ok
+test serialization::tests::stable_serialization_preserves_model_links_and_opaque_syntax ... ok
+test serialization::tests::keeps_whitespace_inside_fences_lists_and_markup_comments ... ok
+test serialization::tests::avoids_creating_front_matter_when_removing_leading_blank_lines ... ok
+test serialization::tests::concrete_spans_cover_original_utf8_and_reference_definitions ... ok
+test tests::rejects_invalid_ids_metadata_and_grid ... ok
+test serialization::tests::setext_heading_is_canonicalized_without_changing_heading_level ... ok
+test tests::retains_unsupported_source_for_strict_diagnostics ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src/lib.rs (target/debug/deps/can_ooxml-000ac6bacd331a51)
+
+running 3 tests
+test opc::tests::validates_relationships_and_rejects_external_main ... ok
+test opc::tests::rejects_traversal_duplicates_and_dtd ... ok
+test opc::tests::rejects_oversized_and_unknown_xml_references ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.63s
+
+   Doc-tests can_document_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests can_format
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests can_ooxml
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.31s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.30s

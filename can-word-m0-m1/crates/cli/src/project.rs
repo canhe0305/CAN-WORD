@@ -1,6 +1,6 @@
 use crate::storage::{read, read_within, sync_dir, write_new};
 use can_document_core::{Block, Core, Replace};
-use can_format::{plain, Document, Kind, MAX_MARKDOWN};
+use can_format::{plain, Document, Image, Inline, Kind, MAX_MARKDOWN};
 use can_ooxml::{Origin, Package, Projection, Result, MAX_PACKAGE};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -165,6 +165,8 @@ pub struct Export {
     changed: Vec<String>,
     projection: Projection,
     markdown: Vec<u8>,
+    editable: Vec<String>,
+    protected: bool,
 }
 
 pub fn export(project: &Path, output: Option<&Path>) -> Result<Value> {
@@ -175,18 +177,39 @@ pub fn export(project: &Path, output: Option<&Path>) -> Result<Value> {
         }
         write_new(output, &prepared.raw)?;
     }
-    let mut info = describe(
-        &prepared.projection,
-        &prepared.source_sha,
+    Ok(export_report(
+        &prepared,
         if output.is_some() {
             "export"
         } else {
             "validate"
         },
-    );
+    ))
+}
+
+pub fn export_committed(project: &Path, output: &Path, base: u64) -> Result<Value> {
+    let (markdown, status) = crate::revisions::snapshot(project)?;
+    if status["revision"] != base
+        || status["draft"] != "clean"
+        || status["recoveryPending"] != false
+    {
+        return Err(
+            "project changed or contains a draft; reload and resolve the draft before exporting"
+                .into(),
+        );
+    }
+    let prepared = prepare_markdown(project, markdown)?;
+    write_new(output, &prepared.raw)?;
+    let mut report = export_report(&prepared, "export");
+    report["revision"] = json!(base);
+    Ok(report)
+}
+
+fn export_report(prepared: &Export, operation: &str) -> Value {
+    let mut info = describe(&prepared.projection, &prepared.source_sha, operation);
     info["changed"] = json!(prepared.changed);
     info["targetHash"] = json!(sha(&prepared.raw));
-    Ok(info)
+    info
 }
 
 fn prepare_export(project: &Path) -> Result<Export> {
@@ -233,7 +256,7 @@ fn prepare_markdown(project: &Path, markdown: Vec<u8>) -> Result<Export> {
     let source = std::str::from_utf8(&markdown)?;
     let document = Document::parse(source)?;
     // Unrepresented additions such as reference definitions must not disappear on export.
-    let changed = match fs::symlink_metadata(project.join(MANIFEST_PATH)) {
+    let (changed, editable) = match fs::symlink_metadata(project.join(MANIFEST_PATH)) {
         Ok(_) => {
             verify_gaps(&document, &projection.front_matter)?;
             let stored: Manifest = serde_json::from_slice(&read_within(
@@ -268,6 +291,7 @@ fn prepare_markdown(project: &Path, markdown: Vec<u8>) -> Result<Export> {
         Err(error) => return Err(error.into()),
     };
     let (changes, changed): (Vec<_>, Vec<_>) = changed.into_iter().unzip();
+    let protected = package.protected_for_edits()?;
     let raw = if changes.is_empty() {
         original
     } else {
@@ -279,7 +303,92 @@ fn prepare_markdown(project: &Path, markdown: Vec<u8>) -> Result<Export> {
         changed,
         projection,
         markdown,
+        editable,
+        protected,
     })
+}
+
+pub fn view(project: &Path) -> Result<Value> {
+    let (markdown, mut report) = crate::revisions::snapshot(project)?;
+    let prepared = prepare_markdown(project, markdown)?;
+    let document = Document::parse(std::str::from_utf8(&prepared.markdown)?)?;
+    let can_edit =
+        report["draft"] == "clean" && report["recoveryPending"] == false && !prepared.protected;
+    let editable: std::collections::BTreeSet<_> =
+        prepared.editable.iter().map(String::as_str).collect();
+    let mut blocks = Vec::with_capacity(document.blocks.len());
+    for block in document.blocks {
+        let id = block.id.as_deref().ok_or("missing imported block ID")?;
+        let mut row = json!({"id": id, "editable": can_edit && editable.contains(id)});
+        match &block.kind {
+            Kind::Paragraph(items) | Kind::Heading(_, items) => {
+                let (text, images) = preview_inlines(items);
+                if let Kind::Heading(level, _) = block.kind {
+                    row["kind"] = json!("heading");
+                    row["level"] = json!(level);
+                } else {
+                    row["kind"] = json!("paragraph");
+                }
+                row["text"] = json!(text);
+                row["images"] = json!(images);
+            }
+            Kind::Table(table) => {
+                row["kind"] = json!("table");
+                row["header"] = json!(table.header);
+                row["rows"] = json!(table
+                    .rows
+                    .iter()
+                    .map(|row| row
+                        .iter()
+                        .map(|cell| {
+                            let (text, images) = preview_inlines(&cell.content);
+                            json!({"text": text, "span": cell.span, "images": images})
+                        })
+                        .collect::<Vec<_>>())
+                    .collect::<Vec<_>>());
+            }
+            Kind::Float(image) => {
+                row["kind"] = json!("image");
+                row["images"] = json!([preview_image(image)]);
+            }
+            Kind::PageBreak => row["kind"] = json!("pageBreak"),
+            Kind::List { start, items } => {
+                row["kind"] = json!("list");
+                row["start"] = json!(start);
+                row["items"] = json!(items
+                    .iter()
+                    .map(|items| preview_inlines(items).0)
+                    .collect::<Vec<_>>());
+            }
+            Kind::Opaque(_) | Kind::Unsupported(_) => row["kind"] = json!("opaque"),
+        }
+        blocks.push(row);
+    }
+    report["operation"] = json!("view");
+    report["blocks"] = json!(blocks);
+    Ok(report)
+}
+
+fn preview_inlines(items: &[Inline]) -> (String, Vec<Value>) {
+    let mut text = String::new();
+    let mut images = Vec::new();
+    for item in items {
+        match item {
+            Inline::Text(value, _) => text.push_str(value),
+            Inline::Break => text.push('\n'),
+            Inline::Link { content, .. } => {
+                let (label, nested) = preview_inlines(content);
+                text.push_str(&label);
+                images.extend(nested);
+            }
+            Inline::Image(image) => images.push(preview_image(image)),
+        }
+    }
+    (text, images)
+}
+
+fn preview_image(image: &Image) -> Value {
+    json!({"path": image.path, "alt": image.alt, "anchor": image.anchor})
 }
 
 fn verify_gaps(document: &Document<'_>, header: &str) -> Result<()> {
@@ -317,12 +426,13 @@ fn verify_gaps(document: &Document<'_>, header: &str) -> Result<()> {
 }
 
 type Patch = ((std::ops::Range<usize>, String), String);
+type EditProjection = (Vec<Patch>, Vec<String>);
 
 fn edits(
     projection: &Projection,
     document: &Document<'_>,
     legacy: Option<&[LegacyNode]>,
-) -> Result<Vec<Patch>> {
+) -> Result<EditProjection> {
     let by_id: BTreeMap<_, _> = projection
         .nodes
         .iter()
@@ -400,8 +510,15 @@ fn edits(
     )?;
     let old = core.snapshot();
     let mut result = Vec::new();
+    let mut editable = Vec::new();
     let mut updates = Vec::new();
     for (block, (node, source, allow_edit)) in document.blocks.iter().zip(nodes) {
+        if allow_edit
+            && node.text_range.is_some()
+            && matches!(&block.kind, Kind::Paragraph(items) | Kind::Heading(_, items) if plain(items).is_some())
+        {
+            editable.push(node.id.clone());
+        }
         if block.source == source {
             continue;
         }
@@ -435,7 +552,7 @@ fn edits(
         core.replace(old.revision, updates)?;
     }
     result.sort_by_key(|(change, _)| change.0.start);
-    Ok(result)
+    Ok((result, editable))
 }
 
 fn same_text_block(left: &Kind, right: &Kind) -> bool {

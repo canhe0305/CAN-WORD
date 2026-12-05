@@ -16,9 +16,10 @@ const HELP: &str = "Can.word headless conversion prototype
   canword new document.md --out output.docx
   canword format document.md --out formatted.md
   canword status project/ [--json]
+  canword view project/ [--json]
   canword apply project/ --base REV --patch changes.json [--json]
   canword recover project/ [--json]
-  canword export project/ --format docx --mode strict --out output.docx
+  canword export project/ --format docx --mode strict [--base REV] --out output.docx
   canword validate document.md|project/ [--json]
   canword inspect input.docx|project/ [--json]
 
@@ -80,6 +81,7 @@ fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Valu
             | "inspect"
             | "apply"
             | "status"
+            | "view"
             | "recover"
     ) {
         return Err("unknown or missing command; run canword --help".into());
@@ -123,8 +125,22 @@ fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Valu
         }
         return revisions::apply(&path, base, &patch);
     }
+    if operation == "export" {
+        if let Some(base) = options.remove("--base") {
+            if !options.is_empty() {
+                return Err("unexpected option for export".into());
+            }
+            let base = base.to_str().ok_or("revision must be UTF-8")?.parse()?;
+            let output = out.as_deref().ok_or("--out is required")?;
+            return project::export_committed(&path, output, base);
+        }
+    }
     if !options.is_empty()
-        || out.is_some() && matches!(operation, "validate" | "inspect" | "status" | "recover")
+        || out.is_some()
+            && matches!(
+                operation,
+                "validate" | "inspect" | "status" | "view" | "recover"
+            )
     {
         return Err("unexpected option for the selected command".into());
     }
@@ -139,6 +155,7 @@ fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Valu
         "validate" => new_document(&path, None),
         "inspect" => project::inspect(&path),
         "status" => revisions::status(&path),
+        "view" => project::view(&path),
         "recover" => revisions::recover(&path),
         _ => unreachable!(),
     }
