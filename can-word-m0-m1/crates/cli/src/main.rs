@@ -13,6 +13,7 @@ use std::{
 const HELP: &str = "Can.word headless conversion prototype
   canword import input.docx --out project/
   canword new document.md --out output.docx
+  canword format document.md --out formatted.md
   canword export project/ --format docx --mode strict --out output.docx
   canword validate document.md|project/ [--json]
   canword inspect input.docx|project/ [--json]
@@ -30,10 +31,15 @@ fn main() {
         println!("{HELP}");
         return;
     }
+    let mode = if operation == "format" {
+        "canonical"
+    } else {
+        "strict"
+    };
     match run(operation, args) {
         Ok(mut report) => {
             report["reportVersion"] = json!("0.1");
-            report["mode"] = json!("strict");
+            report["mode"] = json!(mode);
             report["status"] = json!("ok");
             println!("{report}");
         }
@@ -45,7 +51,7 @@ fn main() {
             println!(
                 "{}",
                 json!({
-                    "reportVersion": "0.1", "operation": operation, "mode": "strict", "status": "error",
+                    "reportVersion": "0.1", "operation": operation, "mode": mode, "status": "error",
                     "diagnostics": [{
                         "severity": "error", "action": "blocked", "feature": "conversion",
                         "message": error.to_string(), "sourceLocation": location
@@ -60,7 +66,7 @@ fn main() {
 fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Value> {
     if !matches!(
         operation,
-        "import" | "new" | "export" | "validate" | "inspect"
+        "import" | "new" | "format" | "export" | "validate" | "inspect"
     ) {
         return Err("unknown or missing command; run canword --help".into());
     }
@@ -97,12 +103,37 @@ fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Valu
     match operation {
         "import" => project::import(&path, output()?),
         "new" => new_document(&path, Some(output()?)),
+        "format" => format_document(&path, output()?),
         "export" => project::export(&path, Some(output()?)),
         "validate" if path.is_dir() => project::export(&path, None),
         "validate" => new_document(&path, None),
         "inspect" => project::inspect(&path),
         _ => unreachable!(),
     }
+}
+
+fn format_document(path: &Path, output: &Path) -> Result<Value> {
+    let source = storage::read(path, MAX_MARKDOWN)?;
+    let document = Document::parse(std::str::from_utf8(&source)?)?;
+    let formatted = document.canonical_markdown()?;
+    if storage::read(path, MAX_MARKDOWN)? != source {
+        return Err("Markdown changed while preparing formatted output".into());
+    }
+    let bytes = formatted.markdown.as_bytes();
+    storage::write_new(output, bytes)?;
+    let diagnostics = if formatted.skipped_rewrites {
+        vec![json!({
+            "severity": "warning", "feature": "markdown-format", "action": "preserve",
+            "message": "Rewriting the source would change parsing. Only line endings were normalized."
+        })]
+    } else {
+        Vec::new()
+    };
+    Ok(json!({
+        "operation": "format", "targetFormat": "markdown",
+        "sourceHash": project::sha(&source), "targetHash": project::sha(bytes),
+        "changed": source != bytes, "diagnostics": diagnostics
+    }))
 }
 
 fn new_document(path: &Path, output: Option<&Path>) -> Result<Value> {

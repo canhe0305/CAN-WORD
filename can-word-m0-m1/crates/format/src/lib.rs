@@ -1,6 +1,7 @@
 //! Source-preserving Can Markdown parsing and a strict DOCX projection.
 mod extensions;
 mod metadata;
+mod serialization;
 
 use can_document_core::valid_id;
 use pulldown_cmark::{Alignment, Event, Options, Parser, Tag, TagEnd};
@@ -8,6 +9,7 @@ use std::{collections::BTreeSet, fmt, ops::Range};
 
 pub use extensions::Image;
 pub use metadata::{length, Metadata, Page, Style};
+pub use serialization::{FormattedMarkdown, SyntaxKind, SyntaxSpan};
 
 pub const MAX_MARKDOWN: usize = 16 * 1024 * 1024;
 
@@ -97,6 +99,7 @@ pub struct Cell {
 #[derive(Debug)]
 pub struct Block<'a> {
     pub id: Option<String>,
+    id_range: Option<Range<usize>>,
     pub range: Range<usize>,
     pub source: &'a str,
     pub kind: Kind,
@@ -105,6 +108,7 @@ pub struct Block<'a> {
 #[derive(Debug)]
 pub struct Document<'a> {
     source: &'a str,
+    body_start: usize,
     pub metadata: Metadata,
     pub blocks: Vec<Block<'a>>,
 }
@@ -120,6 +124,7 @@ impl<'a> Document<'a> {
         let (metadata, offset) = metadata::parse(source)?;
         let mut document = Self {
             source,
+            body_start: offset,
             metadata,
             blocks: Vec::new(),
         };
@@ -135,20 +140,20 @@ impl<'a> Document<'a> {
                 if !valid_id(id) || pending.is_some() || !ids.insert(id.to_owned()) {
                     return Err(Error::new("invalid, consecutive or duplicate block ID").at(range));
                 }
-                pending = Some((id.to_owned(), range.end));
+                pending = Some((id.to_owned(), range));
                 continue;
             }
-            let id = match pending.take() {
-                Some((id, end)) => {
-                    let between = &source[end..range.start];
+            let (id, id_range) = match pending.take() {
+                Some((id, id_range)) => {
+                    let between = &source[id_range.end..range.start];
                     if !between.trim().is_empty()
                         || between.bytes().filter(|&b| b == b'\n').count() > 1
                     {
                         return Err(Error::new("block ID must precede the next block").at(range));
                     }
-                    Some(id)
+                    (Some(id), Some(id_range))
                 }
-                None => None,
+                None => (None, None),
             };
             let (mut kind, mut end) =
                 if matches!(events.first(), Some(Event::Start(Tag::Paragraph))) {
@@ -196,6 +201,7 @@ impl<'a> Document<'a> {
             };
             document.blocks.push(Block {
                 id,
+                id_range,
                 range,
                 source: raw,
                 kind,
@@ -212,6 +218,15 @@ impl<'a> Document<'a> {
     }
 }
 
+fn markdown_parser(source: &str) -> Parser<'_> {
+    let options = Options::ENABLE_TABLES
+        | Options::ENABLE_TASKLISTS
+        | Options::ENABLE_STRIKETHROUGH
+        | Options::ENABLE_FOOTNOTES
+        | Options::ENABLE_MATH;
+    Parser::new_ext(source, options)
+}
+
 struct Groups<'a> {
     parser: std::iter::Peekable<pulldown_cmark::OffsetIter<'a>>,
     offset: usize,
@@ -219,15 +234,8 @@ struct Groups<'a> {
 
 impl<'a> Groups<'a> {
     fn new(source: &'a str, offset: usize) -> Self {
-        let options = Options::ENABLE_TABLES
-            | Options::ENABLE_TASKLISTS
-            | Options::ENABLE_STRIKETHROUGH
-            | Options::ENABLE_FOOTNOTES
-            | Options::ENABLE_MATH;
         Self {
-            parser: Parser::new_ext(source, options)
-                .into_offset_iter()
-                .peekable(),
+            parser: markdown_parser(source).into_offset_iter().peekable(),
             offset,
         }
     }
@@ -375,7 +383,11 @@ fn inline_spans<'a>(
             strike: state[2] != 0,
         };
         match event {
-            Event::Text(text) => items.push(Inline::Text(text.to_string(), marks)),
+            Event::Text(text) => {
+                if !text.is_empty() {
+                    items.push(Inline::Text(text.to_string(), marks));
+                }
+            }
             Event::SoftBreak => items.push(Inline::Text(" ".into(), marks)),
             Event::HardBreak => items.push(Inline::Break),
             Event::Start(Tag::Strong) => state[0] += 1,

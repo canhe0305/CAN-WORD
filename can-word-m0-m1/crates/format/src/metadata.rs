@@ -6,13 +6,13 @@ use yaml_rust2::{
     Yaml, YamlLoader,
 };
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Metadata {
     pub page: Page,
     pub styles: BTreeMap<String, Style>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Page {
     pub width: i64,
     pub height: i64,
@@ -37,7 +37,7 @@ impl Page {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Style {
     pub based_on: Option<String>,
     pub font: Option<String>,
@@ -65,14 +65,17 @@ pub(crate) fn parse(source: &str) -> Result<(Metadata, usize), Error> {
                 return Err(Error::new("YAML front matter exceeds size limit"));
             }
             let data = read_yaml(&source[start..end]).map_err(|error| error.at(start..end))?;
-            return Ok((data, end + line.len()));
+            return Ok(match data {
+                Some(data) => (data, end + line.len()),
+                None => (Metadata::default(), 0),
+            });
         }
         end += line.len();
     }
     Ok((Metadata::default(), 0))
 }
 
-fn read_yaml(source: &str) -> Result<Metadata, Error> {
+fn read_yaml(source: &str) -> Result<Option<Metadata>, Error> {
     let invalid =
         |error: yaml_rust2::scanner::ScanError| Error::new(format!("invalid YAML: {error}"));
     let mut parser = Parser::new_from_str(source);
@@ -102,8 +105,10 @@ fn read_yaml(source: &str) -> Result<Metadata, Error> {
         }
     }
     let docs = YamlLoader::load_from_str(source).map_err(invalid)?;
-    let [root] = docs.as_slice() else {
-        return Err(Error::new("one YAML mapping required"));
+    let root = match docs.as_slice() {
+        [root] if root.as_hash().is_some() => root,
+        [] | [_] => return Ok(None),
+        _ => return Err(Error::new("one YAML mapping required")),
     };
     let fields = mapping(root, &["can-format", "page", "styles"])?;
     if let Some(value) = field(fields, "can-format") {
@@ -119,7 +124,7 @@ fn read_yaml(source: &str) -> Result<Metadata, Error> {
         .map(styles)
         .transpose()?
         .unwrap_or_default();
-    Ok(Metadata { page, styles })
+    Ok(Some(Metadata { page, styles }))
 }
 
 fn field<'a>(map: &'a Hash, key: &str) -> Option<&'a Yaml> {

@@ -22,6 +22,14 @@ Windows 原生构建使用 `target\release\canword.exe`。CLI 输出 JSON，转�
 
 已导入的目录同时保存 `document.md`、提取的 `assets/` 和 `.can/` 原始包及映射。无改动回写复制原始 DOCX。当前局部回写支持能定位到单一 XML 文本节点的纯文本改动，保留非目标 XML 字节和其它包部件。未映射对象继续由原包保存，严格模式会阻断难以确认的数据变动。百分比图片输出为当前页面宽度解析后的尺寸，CLI 带有动态布局诊断。
 
+## 格式化 Markdown
+
+```sh
+target/release/canword format examples/example.md --out examples/example.formatted.md
+```
+
+格式化输出到新文件并保留原稿。当前规则统一 CRLF、选定单行标题、分页指令和块间连续空行。候选输出重新解析并核对语义。若常规改写会改变解析结果，命令会保留原结构并报告诊断。包含相对资源路径的 Markdown 可以输出到原稿同目录继续使用同一资源。
+
 ## 验证
 
 ```sh

@@ -1,5 +1,20 @@
 # Can.word 开发记录
 
+## 2026-12-05 · M0 Markdown 序列化
+
+- 在格式模块增加顶层无损字节索引，覆盖前置元数据、块 ID、正文块、空白和解析器未返回为正文块的源区间。引用定义、注释、代码围栏和未知指令保留。原有 `Document::source()` 提供原始字节。
+- 新增 `canword format <原稿> --out <新文件>`。确定性规则覆盖 CRLF、选定单行标题、分页指令和块间连续空行。重解析后同时核对 Can 模型和 CommonMark 事件。如果改写改变解析，保留原结构并报告。单独的传入文本和 YAML 映射形式保留不同解析路径，两个 CommonMark 分隔线样例已通过。
+- macOS arm64、Rust 1.96.0，25 项 Rust 测试通过，含 8 项新增格式化和 CLI 用例。规范样例格式化前后生成的 DOCX SHA-256 相同。Release 构建、Clippy 和 Windows x64 交叉检查通过。 [测试日志](docs/evidence/markdown-format/tests.txt)
+- 用 `tools/commonmark_check.py` 的 `--format-cli` 跑 652 个 CommonMark 0.31.2 样例，全部二次格式化逐字节一致，24 个有改写。样本哈希和复现命令见日志与下文。 [语料日志](docs/evidence/markdown-format/commonmark-corpus.txt)
+- macOS Word 回归通过，四份样例的 Open XML SDK 校验各为 0 项错误。局部修改只触及目标 XML 文本，14 个非主部件逐字节一致。 [Word 日志](docs/evidence/markdown-format/word-macos.txt)
+- 独立核心 Release 探针仍为 368,992 B。CLI 为 1,659,984 B，较上一轮增加 16,544 B。Cargo.lock 无变化，平台依赖清单沿用上一轮。 [资源报告](docs/evidence/markdown-format/resources.json)
+- T03 指定规则已验证。完整子节点 CST、无源码 AST 序列化、完整 Can/GFM 语料及其他 M0/M1 验收项继续记录在 [TASKS.md](TASKS.md)。
+
+```sh
+python3 tools/commonmark_check.py target/commonmark-0.31.2.json \
+  target/commonmark-normalize-0.31.2.py --format-cli target/debug/canword
+```
+
 ## 2026-12-05 · M0/M1 Rust 转换切片
 
 沿用原工程目录、DOCX 示例、v0.3 规范与 Python 对照程序。原包曾在 Linux 上依赖 Python 验证。这一轮首先在 macOS 上编译原始 Rust 核心，原有 2 项 Rust 测试通过。随后实现 Rust 格式和 OOXML 适配器、版本化文档核心、磁盘项目协议和 `canword`。在根目录创建本地 Git 仓库。原工程包未带 Git 历史，本次提交是首个工作区快照。

@@ -1,0 +1,11 @@
+/Users/canheyang/Documents/GitHub/CAN-WORD/can-word-m0-m1/target/commonmark-normalize-0.31.2.py:21: SyntaxWarning: invalid escape sequence '\s'
+  whitespace_re = re.compile('\s+')
+/Users/canheyang/Documents/GitHub/CAN-WORD/can-word-m0-m1/target/commonmark-normalize-0.31.2.py:179: SyntaxWarning: invalid escape sequence '\<'
+  html_chunk_re = re.compile("(\<!\[CDATA\[.*?\]\]\>|\<[^>]*\>|[^<]+)")
+Pulldown-cmark 0.13.6, fixture SHA-256 d431b29d97b6f73e69d547109cf5081578fac931e72afe95639ebe766c1b2a20
+Upstream normalizer SHA-256 6fb1dac11284c1ec9e527aaa9a03b02e53d6f64be0034315f2e6a32de7f3a034
+Exact HTML matches: 630/652
+Normalized HTML matches: 631/652
+Normalized HTML treating &quot; and literal double quotes as equivalent: 652/652
+Can.word formatter byte-idempotent: 652/652
+Can.word formatter changed output: 24; conservative fallback: 0

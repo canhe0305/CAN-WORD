@@ -256,3 +256,57 @@ fn inline_png_lists_and_gfm_table_project_as_objects() {
     exec("export", &imported, &same, true);
     assert_eq!(fs::read(same).unwrap(), fs::read(docx).unwrap());
 }
+
+#[test]
+fn markdown_format_matches_docx_generation_and_is_idempotent() {
+    let temp = TempDir::new().unwrap();
+    let reference = example("docs/spec-v0.3/reference-v0.1/example/document.md");
+    let source = temp.path().join("input.md");
+    let normalized = temp.path().join("normalized.md");
+    let again = temp.path().join("again.md");
+    let assets = temp.path().join("assets");
+    fs::create_dir(&assets).unwrap();
+    fs::copy(
+        reference.parent().unwrap().join("assets/work.png"),
+        assets.join("work.png"),
+    )
+    .unwrap();
+    let original = read(&reference)
+        .replacen("# Can.word", "#   Can.word", 1)
+        .replace('\n', "\r\n");
+    fs::write(&source, &original).unwrap();
+    let report = exec("format", &source, &normalized, true);
+    assert_eq!(report["mode"], "canonical");
+    assert_eq!(report["changed"], true);
+    assert_eq!(report["diagnostics"], serde_json::json!([]));
+    assert_eq!(fs::read(&source).unwrap(), original.as_bytes());
+    let repeated = exec("format", &normalized, &again, true);
+    assert_eq!(repeated["changed"], false);
+    assert_eq!(fs::read(&normalized).unwrap(), fs::read(again).unwrap());
+
+    let a = temp.path().join("original.docx");
+    let b = temp.path().join("formatted.docx");
+    let docx_original = exec("new", &source, &a, true);
+    let docx_formatted = exec("new", &normalized, &b, true);
+    assert_eq!(docx_original["targetHash"], docx_formatted["targetHash"]);
+}
+
+#[test]
+fn markdown_format_rejects_invalid_syntax_and_keeps_existing_files() {
+    let temp = TempDir::new().unwrap();
+    let source = temp.path().join("input.md");
+    let output = temp.path().join("output.md");
+    let duplicated = "<!-- can:id=p -->\n一\n\n<!-- can:id=p -->\n二\n";
+    fs::write(&source, duplicated).unwrap();
+    let report = exec("format", &source, &output, false);
+    assert_eq!(report["mode"], "canonical");
+    assert!(report["diagnostics"][0]["sourceLocation"].is_array());
+    assert!(!output.exists());
+
+    fs::write(&source, "##   标题\n").unwrap();
+    fs::write(&output, "keep\n").unwrap();
+    exec("format", &source, &output, false);
+    exec("format", &source, &source, false);
+    assert_eq!(read(&output), "keep\n");
+    assert_eq!(read(&source), "##   标题\n");
+}

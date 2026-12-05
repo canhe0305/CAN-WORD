@@ -1,10 +1,10 @@
 """Run the official CommonMark corpus against the locked parser."""
 
+import argparse
 import hashlib
 import json
 import runpy
 import subprocess
-import sys
 import tempfile
 import tomllib
 from pathlib import Path
@@ -28,11 +28,49 @@ fn main() {
 """
 
 
+def check_formatter(executable, cases):
+    formatted_count = 0
+    rewritten_count = 0
+    fallback_count = 0
+    failures = []
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        source = root / "source.md"
+        for case in cases:
+            number = case["example"]
+            output = root / f"{number}.md"
+            again = root / f"{number}.again.md"
+            original = case["markdown"].encode()
+            source.write_bytes(original)
+            first = subprocess.run([executable, "format", source, "--out", output],
+                                   capture_output=True, text=True)
+            if first.returncode:
+                failures.append((number, first.stdout.strip() or first.stderr.strip()))
+                continue
+            second = subprocess.run([executable, "format", output, "--out", again],
+                                    capture_output=True, text=True)
+            if second.returncode or output.read_bytes() != again.read_bytes() or source.read_bytes() != original:
+                failures.append((number, "formatting is not byte-idempotent or changed the input"))
+                continue
+            report = json.loads(first.stdout)
+            formatted_count += 1
+            rewritten_count += report["changed"]
+            fallback_count += bool(report["diagnostics"])
+    print(f"Can.word formatter byte-idempotent: {formatted_count}/{len(cases)}")
+    print(f"Can.word formatter changed output: {rewritten_count}; conservative fallback: {fallback_count}")
+    for number, reason in failures:
+        print(f"Can.word formatter example {number}: {reason}")
+    return not failures
+
+
 def main():
-    if len(sys.argv) != 3:
-        raise SystemExit("Usage: python3 tools/commonmark_check.py SPEC_JSON UPSTREAM_NORMALIZE_PY")
-    fixture = Path(sys.argv[1]).resolve()
-    normalizer = Path(sys.argv[2]).resolve()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("spec_json", type=Path)
+    parser.add_argument("upstream_normalize_py", type=Path)
+    parser.add_argument("--format-cli", type=Path, help="Also run the Can.word formatter twice per example")
+    args = parser.parse_args()
+    fixture = args.spec_json.resolve()
+    normalizer = args.upstream_normalize_py.resolve()
     cases = json.loads(fixture.read_bytes())
     normalize = runpy.run_path(str(normalizer))["normalize_html"]
     version = next(pkg["version"] for pkg in tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
@@ -70,7 +108,9 @@ serde_json = "1"
     print(f"Exact HTML matches: {exact}/{len(cases)}")
     print(f"Normalized HTML matches: {normalized}/{len(cases)}")
     print(f"Normalized HTML treating &quot; and literal double quotes as equivalent: {quote_equivalent}/{len(cases)}")
-    return quote_equivalent != len(cases)
+    parser_ok = quote_equivalent == len(cases)
+    formatter_ok = args.format_cli is None or check_formatter(args.format_cli.resolve(), cases)
+    return not (parser_ok and formatter_ok)
 
 
 if __name__ == "__main__":
