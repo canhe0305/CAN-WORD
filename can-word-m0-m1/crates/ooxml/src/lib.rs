@@ -1,5 +1,6 @@
 //! Bounded OPC reader and strict WordprocessingML projection.
 mod generate;
+mod import_rich;
 mod opc;
 mod original;
 mod projection_lists;
@@ -7,6 +8,7 @@ mod projection_metadata;
 
 use std::{error::Error, fmt, path::Path};
 
+pub use import_rich::RichImport;
 pub use opc::{Package, MAX_PACKAGE};
 pub use original::{Origin, Projection};
 
@@ -36,6 +38,14 @@ pub fn generate(
     read_asset: impl Fn(&Path) -> Result<Vec<u8>>,
 ) -> Result<Vec<u8>> {
     generate::generate(document, read_asset)
+}
+
+pub fn generate_with_template(
+    document: &can_format::Document<'_>,
+    template_docx: Option<&[u8]>,
+    read_asset: impl Fn(&Path) -> Result<Vec<u8>>,
+) -> Result<Vec<u8>> {
+    generate::generate_with_template(document, template_docx, read_asset)
 }
 
 fn push_xml(output: &mut String, text: &str) -> Result<()> {

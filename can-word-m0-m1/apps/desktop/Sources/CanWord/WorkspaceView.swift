@@ -1,10 +1,12 @@
 import AppKit
 import ImageIO
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct WorkspaceView: View {
     @Bindable var model: Workspace
-    private let tint = Color(light: 0x25534D, dark: 0xA7D3C9)
+    @State private var isDropTargeted = false
+    private let tint = Color(red: 0.227, green: 0.247, blue: 0.231)
 
     var body: some View {
         Group {
@@ -24,17 +26,18 @@ struct WorkspaceView: View {
         }
         .tint(tint)
         .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                Menu {
-                    Button("导入 DOCX…", systemImage: "doc.badge.plus", action: model.chooseImport)
-                    Button("打开项目…", systemImage: "folder", action: model.chooseProject)
-                } label: {
-                    Label("打开", systemImage: "folder")
+            if model.project != nil {
+                ToolbarItemGroup(placement: .navigation) {
+                    Menu {
+                        Button("新建文档", systemImage: "doc.badge.plus", action: model.newDocument)
+                        Button("打开文档…", systemImage: "folder", action: model.chooseDocument)
+                        Button("打开项目…", systemImage: "folder", action: model.chooseProject)
+                    } label: {
+                        Label("打开", systemImage: "folder")
+                    }
+                    .disabled(model.hasDraft || model.busy)
                 }
-                .disabled(model.hasDraft || model.busy)
-            }
-            ToolbarItemGroup(placement: .primaryAction) {
-                if model.project != nil {
+                ToolbarItemGroup(placement: .primaryAction) {
                     if model.hasDraft {
                         Button("放弃编辑", systemImage: "xmark", action: model.discardDrafts)
                             .disabled(model.busy)
@@ -56,7 +59,7 @@ struct WorkspaceView: View {
                     .accessibilityLabel("正在处理文档")
             }
         }
-        .alert("Can.word", isPresented: Binding(
+        .alert("CAN WORD", isPresented: Binding(
             get: { model.error != nil },
             set: { if !$0 { model.error = nil } }
         )) {
@@ -68,33 +71,121 @@ struct WorkspaceView: View {
 
     private var welcome: some View {
         ZStack {
-            Color(light: 0xEFEEE9, dark: 0x222523).ignoresSafeArea()
-            VStack(alignment: .leading, spacing: 22) {
-                Image(systemName: "document")
-                    .font(.system(size: 32, weight: .regular))
-                    .foregroundStyle(tint)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Can.word")
-                        .font(.system(size: 46, weight: .medium, design: .serif))
-                    Text("打开 Word 文档，在本机编辑、保存和导出。")
-                        .font(.system(size: 15))
-                        .foregroundStyle(.secondary)
+            // Unified warm-light CAN studio surface (matching CAN PDF)
+            Color(red: 0.933, green: 0.933, blue: 0.918)
+                .ignoresSafeArea()
+
+            // Top-left brand wordmark aligned next to macOS traffic lights
+            VStack {
+                HStack {
+                    Text("CAN WORD")
+                        .font(.system(size: 21, weight: .bold, design: .default))
+                        .tracking(-0.4)
+                        .foregroundStyle(Color(red: 0.118, green: 0.122, blue: 0.114))
+                        .padding(.leading, 84)
+                        .padding(.top, 10)
+                    Spacer()
                 }
-                HStack(spacing: 12) {
-                    Button("导入 DOCX…", systemImage: "doc.badge.plus", action: model.chooseImport)
-                        .buttonStyle(.borderedProminent)
-                    Button("打开项目…", action: model.chooseProject)
-                        .buttonStyle(.bordered)
-                }
-                .controlSize(.large)
-                .disabled(model.busy)
+                Spacer()
             }
-            .padding(44)
-            .frame(maxWidth: 530, alignment: .leading)
-            .background(Color(nsColor: .windowBackgroundColor), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.quaternary, lineWidth: 1))
-            .padding(40)
+            .ignoresSafeArea(.container, edges: .top)
+
+            // Center minimal editorial drop & launch area
+            VStack(spacing: 0) {
+                Text("打开文档，开始写作。")
+                    .font(.system(size: 36, weight: .bold))
+                    .tracking(-0.5)
+                    .foregroundStyle(Color(red: 0.114, green: 0.118, blue: 0.110))
+
+                Text("选择文件，或拖到这里。")
+                    .font(.system(size: 15, weight: .regular))
+                    .foregroundStyle(Color(red: 0.435, green: 0.443, blue: 0.424))
+                    .padding(.top, 14)
+
+                HStack(spacing: 12) {
+                    Button(action: model.chooseDocument) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "folder")
+                                .font(.system(size: 15, weight: .medium))
+                            Text("打开文件")
+                                .font(.system(size: 15, weight: .medium))
+                            Text("⌘ O")
+                                .font(.system(size: 12.5, weight: .regular))
+                                .foregroundStyle(Color.white.opacity(0.68))
+                                .padding(.leading, 8)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color(red: 0.227, green: 0.247, blue: 0.231))
+                                .shadow(color: Color.black.opacity(0.14), radius: 8, x: 0, y: 3)
+                        )
+                    }
+                    .buttonStyle(.plain)
+
+                    Button(action: model.newDocument) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "doc.badge.plus")
+                                .font(.system(size: 14, weight: .medium))
+                            Text("新建文档")
+                                .font(.system(size: 14.5, weight: .medium))
+                            Text("⌘ N")
+                                .font(.system(size: 12, weight: .regular))
+                                .foregroundStyle(Color(red: 0.45, green: 0.46, blue: 0.44))
+                                .padding(.leading, 4)
+                        }
+                        .foregroundStyle(Color(red: 0.16, green: 0.17, blue: 0.16))
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 14)
+                        .background(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .fill(Color.white.opacity(0.78))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .strokeBorder(Color.black.opacity(0.10), lineWidth: 1)
+                                )
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.top, 30)
+                .disabled(model.busy)
+
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.shield")
+                        .font(.system(size: 12.5, weight: .regular))
+                    Text("文档在本机处理")
+                        .font(.system(size: 12.5, weight: .regular))
+                }
+                .foregroundStyle(Color(red: 0.47, green: 0.48, blue: 0.455))
+                .padding(.top, 26)
+            }
+            .padding(.bottom, 18)
+
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(
+                        Color(red: 0.227, green: 0.247, blue: 0.231),
+                        style: StrokeStyle(lineWidth: 2, dash: [8, 6])
+                    )
+                    .background(Color(red: 0.227, green: 0.247, blue: 0.231).opacity(0.05))
+                    .padding(20)
+                    .allowsHitTesting(false)
+            }
+        }
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+            guard let provider = providers.first else { return false }
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                guard let url else { return }
+                let ext = url.pathExtension.lowercased()
+                guard ["docx", "md", "markdown", "txt"].contains(ext) else { return }
+                DispatchQueue.main.async {
+                    model.openFile(url)
+                }
+            }
+            return true
         }
     }
 

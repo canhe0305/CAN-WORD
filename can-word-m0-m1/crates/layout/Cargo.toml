@@ -1,0 +1,8 @@
+[package]
+name = "can-layout"
+version = "0.0.1"
+edition = "2021"
+
+[dependencies]
+can-format = { path = "../format" }
+serde = { version = "1", features = ["derive"] }

@@ -47,11 +47,18 @@ impl fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Marks {
     pub bold: bool,
     pub italic: bool,
     pub strike: bool,
+    pub underline: bool,
+    pub superscript: bool,
+    pub subscript: bool,
+    pub color_rgb: Option<u32>,
+    pub background_rgb: Option<u32>,
+    pub size_half_pt: Option<u16>,
+    pub font_family: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -88,12 +95,74 @@ pub struct Table {
     pub rows: Vec<Vec<Cell>>,
     pub header: bool,
     pub widths: Option<Vec<i64>>,
+    pub border_rgb: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cell {
     pub content: Vec<Inline>,
     pub span: usize,
+    pub row_span: usize,
+    pub bg_rgb: Option<u32>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BorderEdge {
+    pub width_eighth_pt: u16,
+    pub color_rgb: u32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ParagraphBorders {
+    pub top: Option<BorderEdge>,
+    pub bottom: Option<BorderEdge>,
+    pub left: Option<BorderEdge>,
+    pub right: Option<BorderEdge>,
+}
+
+impl ParagraphBorders {
+    pub fn is_empty(&self) -> bool {
+        self.top.is_none() && self.bottom.is_none() && self.left.is_none() && self.right.is_none()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TextAlign {
+    Left,
+    Center,
+    Right,
+    Both,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BlockStyle {
+    pub align: Option<TextAlign>,
+    pub line_240: Option<u32>,
+    pub line_exact_twips: Option<u32>,
+    pub space_before_twips: Option<u32>,
+    pub space_after_twips: Option<u32>,
+    pub first_line_twips: Option<u32>,
+    pub hanging_twips: Option<u32>,
+    pub left_indent_twips: Option<u32>,
+    pub right_indent_twips: Option<u32>,
+    pub pbg_rgb: Option<u32>,
+    pub borders: ParagraphBorders,
+}
+
+impl BlockStyle {
+    pub fn is_empty(&self) -> bool {
+        self.align.is_none()
+            && self.line_240.is_none()
+            && self.line_exact_twips.is_none()
+            && self.space_before_twips.is_none()
+            && self.space_after_twips.is_none()
+            && self.first_line_twips.is_none()
+            && self.hanging_twips.is_none()
+            && self.left_indent_twips.is_none()
+            && self.right_indent_twips.is_none()
+            && self.pbg_rgb.is_none()
+            && self.borders.is_empty()
+    }
 }
 
 #[derive(Debug)]
@@ -103,6 +172,7 @@ pub struct Block<'a> {
     pub range: Range<usize>,
     pub source: &'a str,
     pub kind: Kind,
+    pub style: BlockStyle,
 }
 
 #[derive(Debug)]
@@ -129,10 +199,26 @@ impl<'a> Document<'a> {
             blocks: Vec::new(),
         };
         let mut pending = None;
+        let mut pending_style: Option<BlockStyle> = None;
+        let mut pending_table_meta: Option<TableMeta> = None;
         let mut ids = BTreeSet::new();
         let mut groups = Groups::new(&source[offset..], offset);
         while let Some((range, events)) = groups.next() {
             let raw = source[range.clone()].trim_end_matches(['\r', '\n']);
+            if let Some(spec) = raw
+                .strip_prefix("<!-- can:p ")
+                .and_then(|s| s.strip_suffix(" -->"))
+            {
+                pending_style = parse_block_style(spec);
+                continue;
+            }
+            if let Some(spec) = raw
+                .strip_prefix("<!-- can:tbl ")
+                .and_then(|s| s.strip_suffix(" -->"))
+            {
+                pending_table_meta = parse_table_meta(spec);
+                continue;
+            }
             if let Some(id) = raw
                 .strip_prefix("<!-- can:id=")
                 .and_then(|s| s.strip_suffix(" -->"))
@@ -193,18 +279,22 @@ impl<'a> Document<'a> {
             }
             let range = range.start..end;
             let raw = source[range.clone()].trim_end_matches(['\r', '\n']);
-            let kind = match kind {
+            let mut kind = match kind {
                 Kind::Opaque(ref reference) if id.as_deref() != Some(reference) => {
                     return Err(Error::new("opaque reference must match its block ID").at(range));
                 }
                 kind => kind,
             };
+            if let (Kind::Table(ref mut tbl), Some(meta)) = (&mut kind, pending_table_meta.take()) {
+                apply_table_meta(tbl, &meta, document.metadata.page.text_width());
+            }
             document.blocks.push(Block {
                 id,
                 id_range,
                 range,
                 source: raw,
                 kind,
+                style: pending_style.take().unwrap_or_default(),
             });
         }
         if pending.is_some() {
@@ -213,8 +303,306 @@ impl<'a> Document<'a> {
         Ok(document)
     }
 
+    /// Treat typed text as literal paragraphs instead of interpreting Markdown punctuation.
+    /// The caller normalizes platform line endings to LF before creating the document.
+    pub fn from_plain_text(source: &'a str) -> Result<Self, Error> {
+        if source.len() > MAX_MARKDOWN {
+            return Err(Error::new("document size limit exceeded"));
+        }
+        if source
+            .chars()
+            .any(|ch| ch.is_control() && !matches!(ch, '\n' | '\t'))
+        {
+            return Err(Error::new(
+                "plain text contains an unsupported control character",
+            ));
+        }
+        let mut offset = 0;
+        let mut document = Self {
+            source,
+            body_start: 0,
+            metadata: Metadata::default(),
+            blocks: Vec::new(),
+        };
+        for line in source.split('\n') {
+            let range = offset..offset + line.len();
+            let items = if line.is_empty() {
+                Vec::new()
+            } else {
+                vec![Inline::Text(line.to_owned(), Marks::default())]
+            };
+            document.blocks.push(Block {
+                id: None,
+                id_range: None,
+                range,
+                source: line,
+                kind: Kind::Paragraph(items),
+                style: BlockStyle::default(),
+            });
+            offset += line.len() + 1;
+        }
+        Ok(document)
+    }
+
     pub fn source(&self) -> &'a str {
         self.source
+    }
+}
+
+fn parse_block_style(spec: &str) -> Option<BlockStyle> {
+    let mut style = BlockStyle::default();
+    for pair in spec.split(';') {
+        let Some((k, v)) = pair.split_once('=') else {
+            continue;
+        };
+        let key = k.trim();
+        let val = v.trim();
+        match key {
+            "align" => {
+                style.align = match val {
+                    "left" => Some(TextAlign::Left),
+                    "center" => Some(TextAlign::Center),
+                    "right" => Some(TextAlign::Right),
+                    "both" | "justify" => Some(TextAlign::Both),
+                    _ => None,
+                };
+            }
+            "line" => {
+                if let Ok(n) = val.parse::<u32>() {
+                    if (120..=2400).contains(&n) {
+                        style.line_240 = Some(n);
+                    }
+                }
+            }
+            "linept" => {
+                if let Ok(pt) = val.parse::<f32>() {
+                    let twips = (pt * 20.0).round() as u32;
+                    if (120..=4800).contains(&twips) {
+                        style.line_exact_twips = Some(twips);
+                    }
+                }
+            }
+            "before" => {
+                if let Ok(n) = val.parse::<u32>() {
+                    if n <= 14400 {
+                        style.space_before_twips = Some(n);
+                    }
+                }
+            }
+            "after" => {
+                if let Ok(n) = val.parse::<u32>() {
+                    if n <= 14400 {
+                        style.space_after_twips = Some(n);
+                    }
+                }
+            }
+            "first" => {
+                if let Ok(n) = val.parse::<u32>() {
+                    if n <= 7200 {
+                        style.first_line_twips = Some(n);
+                    }
+                }
+            }
+            "hang" => {
+                if let Ok(n) = val.parse::<u32>() {
+                    if n <= 7200 {
+                        style.hanging_twips = Some(n);
+                    }
+                }
+            }
+            "left" => {
+                if let Ok(n) = val.parse::<u32>() {
+                    if n <= 7200 {
+                        style.left_indent_twips = Some(n);
+                    }
+                }
+            }
+            "right" => {
+                if let Ok(n) = val.parse::<u32>() {
+                    if n <= 7200 {
+                        style.right_indent_twips = Some(n);
+                    }
+                }
+            }
+            "pbg" => {
+                if let Some(rgb) = parse_rgb_hex(val) {
+                    style.pbg_rgb = Some(rgb);
+                }
+            }
+            "bdr" => {
+                for side_spec in val.split(',') {
+                    let mut parts = side_spec.split(':');
+                    let (Some(side), Some(w_str), Some(c_str)) =
+                        (parts.next(), parts.next(), parts.next())
+                    else {
+                        continue;
+                    };
+                    let Ok(pt) = w_str.trim().parse::<f32>() else {
+                        continue;
+                    };
+                    let Some(rgb) = parse_rgb_hex(c_str.trim()) else {
+                        continue;
+                    };
+                    let edge = BorderEdge {
+                        width_eighth_pt: (pt * 8.0).round().clamp(2.0, 96.0) as u16,
+                        color_rgb: rgb,
+                    };
+                    match side.trim() {
+                        "t" => style.borders.top = Some(edge),
+                        "b" => style.borders.bottom = Some(edge),
+                        "l" => style.borders.left = Some(edge),
+                        "r" => style.borders.right = Some(edge),
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if style.is_empty() {
+        None
+    } else {
+        Some(style)
+    }
+}
+
+fn parse_rgb_hex(raw: &str) -> Option<u32> {
+    let hex = raw.trim().strip_prefix('#').unwrap_or(raw.trim());
+    if hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        u32::from_str_radix(hex, 16).ok()
+    } else {
+        None
+    }
+}
+
+struct CellMetaSpec {
+    row: usize,
+    col: usize,
+    col_span: usize,
+    row_span: usize,
+    bg_rgb: Option<u32>,
+}
+
+struct TableMeta {
+    cols_pct: Option<Vec<f64>>,
+    border_rgb: Option<u32>,
+    cells: Vec<CellMetaSpec>,
+}
+
+fn parse_table_meta(spec: &str) -> Option<TableMeta> {
+    let mut cols_pct: Option<Vec<f64>> = None;
+    let mut border_rgb: Option<u32> = None;
+    let mut cells = Vec::new();
+    for pair in spec.split(';') {
+        let Some((k, v)) = pair.split_once('=') else {
+            continue;
+        };
+        match k.trim() {
+            "cols" => {
+                let nums: Vec<f64> = v
+                    .split(',')
+                    .filter_map(|s| s.trim().parse::<f64>().ok())
+                    .filter(|&n| n > 0.0)
+                    .collect();
+                if !nums.is_empty() {
+                    cols_pct = Some(nums);
+                }
+            }
+            "bdr" => {
+                border_rgb = parse_rgb_hex(v);
+            }
+            "cells" => {
+                for entry in v.split('|') {
+                    let parts: Vec<&str> = entry.split(':').collect();
+                    if parts.len() < 3 {
+                        continue;
+                    }
+                    let Some((r_s, c_s)) = parts[0].split_once(',') else {
+                        continue;
+                    };
+                    let (Ok(row), Ok(col), Ok(col_span), Ok(row_span)) = (
+                        r_s.trim().parse::<usize>(),
+                        c_s.trim().parse::<usize>(),
+                        parts[1].trim().parse::<usize>(),
+                        parts[2].trim().parse::<usize>(),
+                    ) else {
+                        continue;
+                    };
+                    let bg_rgb = parts.get(3).and_then(|s| parse_rgb_hex(s));
+                    cells.push(CellMetaSpec {
+                        row,
+                        col,
+                        col_span: col_span.max(1),
+                        row_span,
+                        bg_rgb,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+    if cols_pct.is_none() && border_rgb.is_none() && cells.is_empty() {
+        None
+    } else {
+        Some(TableMeta {
+            cols_pct,
+            border_rgb,
+            cells,
+        })
+    }
+}
+
+fn apply_table_meta(table: &mut Table, meta: &TableMeta, text_width_emu: i64) {
+    let col_count = table.alignment.len();
+    if let Some(ref pcts) = meta.cols_pct {
+        if pcts.len() == col_count {
+            let sum: f64 = pcts.iter().sum();
+            if sum > 0.0 {
+                let mut widths = Vec::with_capacity(col_count);
+                let mut acc = 0i64;
+                for (i, p) in pcts.iter().enumerate() {
+                    let w = if i + 1 == col_count {
+                        (text_width_emu - acc).max(63500)
+                    } else {
+                        (((*p / sum) * text_width_emu as f64).round() as i64).max(63500)
+                    };
+                    acc += w;
+                    widths.push(w);
+                }
+                table.widths = Some(widths);
+            }
+        }
+    }
+    if meta.border_rgb.is_some() {
+        table.border_rgb = meta.border_rgb;
+    }
+    if meta.cells.is_empty() {
+        return;
+    }
+    for spec in &meta.cells {
+        if let Some(row) = table.rows.get_mut(spec.row) {
+            if let Some(cell) = row.get_mut(spec.col) {
+                cell.span = spec.col_span;
+                cell.row_span = spec.row_span;
+                if spec.bg_rgb.is_some() {
+                    cell.bg_rgb = spec.bg_rgb;
+                }
+            }
+        }
+    }
+    // Collapse trailing placeholder GFM cells swallowed by horizontal colspans so each row sums to col_count
+    for row in &mut table.rows {
+        let mut collapsed = Vec::with_capacity(row.len());
+        let mut c = 0usize;
+        while c < row.len() {
+            let mut cell = row[c].clone();
+            let remaining = col_count.saturating_sub(c);
+            cell.span = cell.span.clamp(1, remaining.max(1));
+            let skip = cell.span;
+            collapsed.push(cell);
+            c += skip;
+        }
+        *row = collapsed;
     }
 }
 
@@ -326,6 +714,8 @@ fn table(align: &[Alignment], events: &[Event<'_>]) -> Option<Table> {
                     row.push(Cell {
                         content: inlines(&content)?,
                         span: 1,
+                        row_span: 1,
+                        bg_rgb: None,
                     });
                 }
                 _ => return None,
@@ -342,6 +732,7 @@ fn table(align: &[Alignment], events: &[Event<'_>]) -> Option<Table> {
         rows,
         header: true,
         widths: None,
+        border_rgb: None,
     })
 }
 
@@ -367,25 +758,161 @@ fn list(events: &[Event<'_>]) -> Option<Vec<Vec<Inline>>> {
 }
 
 fn inlines(events: &[Event<'_>]) -> Option<Vec<Inline>> {
-    inline_spans(&mut events.iter(), None, [0; 3])
+    let mut style_stack = Vec::new();
+    inline_spans(&mut events.iter(), None, [0; 3], &mut style_stack)
+}
+
+#[derive(Clone, Default)]
+struct InlineStyle {
+    underline: bool,
+    superscript: bool,
+    subscript: bool,
+    color_rgb: Option<u32>,
+    background_rgb: Option<u32>,
+    size_half_pt: Option<u16>,
+    font_family: Option<String>,
+}
+
+fn parse_hex_rgb(val: &str) -> Option<u32> {
+    let hex = val.strip_prefix('#')?;
+    if hex.len() == 6 {
+        u32::from_str_radix(hex, 16).ok()
+    } else {
+        None
+    }
+}
+
+fn parse_span_style(html: &str) -> Option<InlineStyle> {
+    let trimmed = html.trim();
+    if trimmed.eq_ignore_ascii_case("<u>") {
+        return Some(InlineStyle {
+            underline: true,
+            ..Default::default()
+        });
+    }
+    if trimmed.eq_ignore_ascii_case("<sup>") {
+        return Some(InlineStyle {
+            superscript: true,
+            ..Default::default()
+        });
+    }
+    if trimmed.eq_ignore_ascii_case("<sub>") {
+        return Some(InlineStyle {
+            subscript: true,
+            ..Default::default()
+        });
+    }
+    let inner = trimmed.strip_prefix("<span")?.strip_suffix('>')?.trim();
+    let style_pos = inner.find("style=")?;
+    let after = inner[style_pos + 6..].trim_start();
+    let quote = after.chars().next().filter(|c| *c == '"' || *c == '\'')?;
+    let rest = &after[1..];
+    let end = rest.find(quote)?;
+    let css = &rest[..end];
+    let mut out = InlineStyle::default();
+    for decl in css.split(';') {
+        let Some((k, v)) = decl.split_once(':') else {
+            continue;
+        };
+        let key = k.trim().to_ascii_lowercase();
+        let val = v.trim();
+        match key.as_str() {
+            "color" => {
+                if let Some(rgb) = parse_hex_rgb(val) {
+                    out.color_rgb = Some(rgb);
+                }
+            }
+            "background-color" | "background" => {
+                if let Some(rgb) = parse_hex_rgb(val) {
+                    out.background_rgb = Some(rgb);
+                }
+            }
+            "font-size" => {
+                if let Some(pt_str) = val.strip_suffix("pt") {
+                    if let Ok(pt) = pt_str.trim().parse::<f32>() {
+                        if (6.0..=144.0).contains(&pt) {
+                            out.size_half_pt = Some((pt * 2.0).round() as u16);
+                        }
+                    }
+                }
+            }
+            "font-family" => {
+                let cleaned = val.trim_matches(['"', '\'', ' ']);
+                if !cleaned.is_empty() && cleaned.len() <= 64 {
+                    out.font_family = Some(cleaned.to_owned());
+                }
+            }
+            "text-decoration" if val.to_ascii_lowercase().contains("underline") => {
+                out.underline = true;
+            }
+            _ => {}
+        }
+    }
+    Some(out)
 }
 
 fn inline_spans<'a>(
     events: &mut std::slice::Iter<'_, Event<'a>>,
     until: Option<TagEnd>,
     mut state: [usize; 3],
+    style_stack: &mut Vec<InlineStyle>,
 ) -> Option<Vec<Inline>> {
     let mut items = Vec::new();
     while let Some(event) = events.next() {
+        let mut active_style = InlineStyle::default();
+        for s in style_stack.iter() {
+            if s.underline {
+                active_style.underline = true;
+            }
+            if s.superscript {
+                active_style.superscript = true;
+            }
+            if s.subscript {
+                active_style.subscript = true;
+            }
+            if s.color_rgb.is_some() {
+                active_style.color_rgb = s.color_rgb;
+            }
+            if s.background_rgb.is_some() {
+                active_style.background_rgb = s.background_rgb;
+            }
+            if s.size_half_pt.is_some() {
+                active_style.size_half_pt = s.size_half_pt;
+            }
+            if s.font_family.is_some() {
+                active_style.font_family = s.font_family.clone();
+            }
+        }
         let marks = Marks {
             bold: state[0] != 0,
             italic: state[1] != 0,
             strike: state[2] != 0,
+            underline: active_style.underline,
+            superscript: active_style.superscript,
+            subscript: active_style.subscript,
+            color_rgb: active_style.color_rgb,
+            background_rgb: active_style.background_rgb,
+            size_half_pt: active_style.size_half_pt,
+            font_family: active_style.font_family,
         };
         match event {
             Event::Text(text) => {
                 if !text.is_empty() {
                     items.push(Inline::Text(text.to_string(), marks));
+                }
+            }
+            Event::InlineHtml(html) => {
+                let t = html.trim();
+                if t.eq_ignore_ascii_case("</span>")
+                    || t.eq_ignore_ascii_case("</u>")
+                    || t.eq_ignore_ascii_case("</sup>")
+                    || t.eq_ignore_ascii_case("</sub>")
+                {
+                    style_stack.pop()?;
+                } else if let Some(parsed) = parse_span_style(t) {
+                    style_stack.push(parsed);
+                } else {
+                    return None;
                 }
             }
             Event::SoftBreak => items.push(Inline::Text(" ".into(), marks)),
@@ -399,7 +926,7 @@ fn inline_spans<'a>(
             Event::Start(Tag::Link {
                 dest_url, title, ..
             }) if until.is_none() => {
-                let content = inline_spans(events, Some(TagEnd::Link), state)?;
+                let content = inline_spans(events, Some(TagEnd::Link), state, style_stack)?;
                 items.push(Inline::Link {
                     url: dest_url.to_string(),
                     title: title.to_string(),
@@ -408,21 +935,20 @@ fn inline_spans<'a>(
             }
             Event::Start(Tag::Image {
                 dest_url, title, ..
-            }) if title.is_empty() && until.is_none() && state == [0; 3] => {
-                let alt = inline_spans(events, Some(TagEnd::Image), state)?;
+            }) if title.is_empty()
+                && until.is_none()
+                && state == [0; 3]
+                && style_stack.is_empty() =>
+            {
+                let alt = inline_spans(events, Some(TagEnd::Image), state, style_stack)?;
                 let mut label = String::new();
                 for item in alt {
-                    let Inline::Text(
-                        text,
-                        Marks {
-                            bold: false,
-                            italic: false,
-                            strike: false,
-                        },
-                    ) = item
-                    else {
+                    let Inline::Text(text, item_marks) = item else {
                         return None;
                     };
+                    if item_marks != Marks::default() {
+                        return None;
+                    }
                     label.push_str(&text);
                 }
                 items.push(Inline::Image(Image::inline(dest_url.to_string(), label)));
@@ -437,17 +963,12 @@ fn inline_spans<'a>(
 pub fn plain(source: &[Inline]) -> Option<String> {
     let mut text = String::new();
     for item in source {
-        let Inline::Text(
-            value,
-            Marks {
-                bold: false,
-                italic: false,
-                strike: false,
-            },
-        ) = item
-        else {
+        let Inline::Text(value, item_marks) = item else {
             return None;
         };
+        if *item_marks != Marks::default() {
+            return None;
+        }
         text.push_str(value);
     }
     Some(text)
@@ -490,7 +1011,7 @@ mod tests {
             Marks {
                 bold: true,
                 italic: true,
-                strike: false
+                ..Marks::default()
             }
         )));
         assert!(items.contains(&Inline::Break));

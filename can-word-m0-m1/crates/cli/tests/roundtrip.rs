@@ -380,3 +380,31 @@ fn desktop_view_exposes_committed_content_and_guards_export_revision() {
     assert_eq!(report["revision"], 0);
     assert_eq!(fs::read(output).unwrap(), fs::read(original).unwrap());
 }
+
+#[test]
+fn literal_writing_export_keeps_empty_lines_tabs_and_markdown_characters() {
+    let temp = TempDir::new().unwrap();
+    let input = temp.path().join("writing.md");
+    let output = temp.path().join("writing.docx");
+    fs::write(&input, "# 标题 *字面星号*\r\n\r\n\t继续输入中文 😀\r末段。").unwrap();
+    command(
+        &[
+            Path::new("new"),
+            &input,
+            Path::new("--plain-text"),
+            Path::new("--out"),
+            &output,
+        ],
+        true,
+    );
+    let bytes = fs::read(output).unwrap();
+    let package = Package::read(&bytes).unwrap();
+    let xml = std::str::from_utf8(&package.parts()[package.main_part()]).unwrap();
+    assert_eq!(xml.matches("<w:p>").count(), 4);
+    assert!(xml.contains("# 标题 *字面星号*"));
+    assert!(xml.contains("<w:p></w:p>"));
+    assert!(xml.contains(r#"<w:tab/><w:t xml:space="preserve">继续输入中文 😀</w:t>"#));
+    assert!(xml.contains("末段。"));
+    assert!(!xml.contains("<w:pStyle"));
+    assert!(!xml.contains("<w:b/>"));
+}

@@ -13,7 +13,7 @@ use std::{
 
 const HELP: &str = "Can.word headless conversion prototype
   canword import input.docx --out project/
-  canword new document.md --out output.docx
+  canword new document.md --out output.docx [--plain-text]
   canword format document.md --out formatted.md
   canword status project/ [--json]
   canword view project/ [--json]
@@ -22,6 +22,9 @@ const HELP: &str = "Can.word headless conversion prototype
   canword export project/ --format docx --mode strict [--base REV] --out output.docx
   canword validate document.md|project/ [--json]
   canword inspect input.docx|project/ [--json]
+  canword outline document.md [--json]
+  canword stats document.md [--json]
+  canword plugins <plugins-dir> [--json]
 
 Reports are JSON. Output paths must be new.";
 
@@ -83,6 +86,9 @@ fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Valu
             | "status"
             | "view"
             | "recover"
+            | "outline"
+            | "stats"
+            | "plugins"
     ) {
         return Err("unknown or missing command; run canword --help".into());
     }
@@ -94,7 +100,7 @@ fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Valu
             "--out" | "--format" | "--mode" | "--base" | "--patch" => {
                 args.next().ok_or("missing option value")?
             }
-            "--json" => OsString::new(),
+            "--json" | "--plain-text" => OsString::new(),
             _ => return Err(format!("unknown option: {flag}").into()),
         };
         if options.insert(flag.to_owned(), option).is_some() {
@@ -113,6 +119,7 @@ fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Valu
     {
         return Err("supported output is --format docx --mode strict".into());
     }
+    let plain_text = operation == "new" && options.remove("--plain-text").is_some();
     if operation == "apply" {
         let base = options.remove("--base").ok_or("--base is required")?;
         let base = base.to_str().ok_or("revision must be UTF-8")?.parse()?;
@@ -139,7 +146,14 @@ fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Valu
         || out.is_some()
             && matches!(
                 operation,
-                "validate" | "inspect" | "status" | "view" | "recover"
+                "validate"
+                    | "inspect"
+                    | "status"
+                    | "view"
+                    | "recover"
+                    | "outline"
+                    | "stats"
+                    | "plugins"
             )
     {
         return Err("unexpected option for the selected command".into());
@@ -148,17 +162,96 @@ fn run(operation: &str, mut args: impl Iterator<Item = OsString>) -> Result<Valu
     let output = || out.as_deref().ok_or("--out is required");
     match operation {
         "import" => project::import(&path, output()?),
-        "new" => new_document(&path, Some(output()?)),
+        "new" => new_document(&path, Some(output()?), plain_text),
         "format" => format_document(&path, output()?),
         "export" => project::export(&path, Some(output()?)),
         "validate" if path.is_dir() => project::export(&path, None),
-        "validate" => new_document(&path, None),
+        "validate" => new_document(&path, None, false),
         "inspect" => project::inspect(&path),
         "status" => revisions::status(&path),
         "view" => project::view(&path),
         "recover" => revisions::recover(&path),
+        "outline" => outline_document(&path),
+        "stats" => stats_document(&path),
+        "plugins" => list_plugins(&path),
         _ => unreachable!(),
     }
+}
+
+fn outline_document(path: &Path) -> Result<Value> {
+    let source = storage::read(path, MAX_MARKDOWN)?;
+    let text = std::str::from_utf8(&source)?;
+    let document = Document::parse(text)?;
+    let headings: Vec<Value> = document
+        .blocks
+        .iter()
+        .filter_map(|block| match &block.kind {
+            Kind::Heading(level, inlines) => {
+                let title: String = inlines
+                    .iter()
+                    .filter_map(|i| match i {
+                        Inline::Text(t, _) => Some(t.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                Some(json!({
+                    "id": block.id,
+                    "level": level,
+                    "title": title,
+                    "bytes": [block.range.start, block.range.end]
+                }))
+            }
+            _ => None,
+        })
+        .collect();
+    Ok(json!({
+        "operation": "outline",
+        "headings": headings,
+        "count": headings.len()
+    }))
+}
+
+fn stats_document(path: &Path) -> Result<Value> {
+    let source = storage::read(path, MAX_MARKDOWN)?;
+    let text = std::str::from_utf8(&source)?;
+    let document = Document::parse(text)?;
+    let chars = text.chars().count();
+    let non_space_chars = text.chars().filter(|c| !c.is_whitespace()).count();
+    let lines = if text.is_empty() {
+        0
+    } else {
+        text.lines().count()
+    };
+    Ok(json!({
+        "operation": "stats",
+        "bytes": source.len(),
+        "chars": chars,
+        "nonWhitespaceChars": non_space_chars,
+        "lines": lines,
+        "blocks": document.blocks.len()
+    }))
+}
+
+fn list_plugins(dir: &Path) -> Result<Value> {
+    let mut plugins = Vec::new();
+    if dir.is_dir() {
+        for entry in std::fs::read_dir(dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) == Some("json") {
+                if let Ok(raw) = std::fs::read_to_string(&path) {
+                    if let Ok(manifest) = serde_json::from_str::<Value>(&raw) {
+                        plugins.push(manifest);
+                    }
+                }
+            }
+        }
+    }
+    Ok(json!({
+        "operation": "plugins",
+        "directory": dir,
+        "plugins": plugins
+    }))
 }
 
 fn format_document(path: &Path, output: &Path) -> Result<Value> {
@@ -185,9 +278,16 @@ fn format_document(path: &Path, output: &Path) -> Result<Value> {
     }))
 }
 
-fn new_document(path: &Path, output: Option<&Path>) -> Result<Value> {
+fn new_document(path: &Path, output: Option<&Path>, plain_text: bool) -> Result<Value> {
     let source = storage::read(path, MAX_MARKDOWN)?;
-    let document = Document::parse(std::str::from_utf8(&source)?)?;
+    let text = std::str::from_utf8(&source)?;
+    let normalized;
+    let document = if plain_text {
+        normalized = text.replace("\r\n", "\n").replace('\r', "\n");
+        Document::from_plain_text(&normalized)?
+    } else {
+        Document::parse(text)?
+    };
     let root = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 
 struct DocumentSnapshot: Decodable, Sendable {
@@ -59,6 +60,10 @@ struct SaveResult: Decodable, Sendable {
 
 struct EmptyReport: Decodable, Sendable {}
 
+struct ImportReport: Decodable, Sendable {
+    let sourceHash: String
+}
+
 struct BackendError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
@@ -70,30 +75,126 @@ private struct Failure: Decodable {
 }
 
 struct Backend: Sendable {
-    let executable: URL
+    let executable: URL?
 
     init(executable: URL? = nil) throws {
-        guard let url = executable ?? Bundle.main.url(forAuxiliaryExecutable: "canword-engine"),
-              FileManager.default.isExecutableFile(atPath: url.path) else {
-            throw BackendError(message: "应用内的 Can.word 文档引擎不可用，请重新构建应用。")
+        if let explicit = executable, FileManager.default.isExecutableFile(atPath: explicit.path) {
+            self.executable = explicit
+        } else if let bundled = Bundle.main.url(forAuxiliaryExecutable: "canword-engine"),
+                  FileManager.default.isExecutableFile(atPath: bundled.path) {
+            self.executable = bundled
+        } else {
+            self.executable = nil
         }
-        self.executable = url
     }
 
     func open(_ project: URL) async throws -> DocumentSnapshot {
         try await request(["view", project.path])
     }
 
-    func importDocument(_ docx: URL, to project: URL) async throws {
-        let _: EmptyReport = try await request(["import", docx.path, "--out", project.path])
+    @discardableResult
+    func importDocument(_ docx: URL, to project: URL) async throws -> ImportReport {
+        let report = try await Task.detached(priority: .userInitiated) {
+            try RustEngineFFI.importDOCX(source: docx, to: project)
+        }.value
+        guard let hash = report.sourceHash else {
+            throw BackendError(message: "Rust FFI 导入缺少源文件校验摘要。")
+        }
+        return ImportReport(sourceHash: hash)
+    }
+
+    func exportText(_ text: String, to destination: URL) async throws {
+        try await exportMarkdown(text, documentURL: nil, to: destination)
+    }
+
+    func exportMarkdown(_ text: String, documentURL: URL? = nil, to destination: URL) async throws {
+        let temporary = try privateDirectory("CanWord-markdown-")
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        let assetsDir = temporary.appendingPathComponent("assets", isDirectory: true)
+        // Carry over the original Word package template (.can/original.docx) if this document was imported from DOCX,
+        // preserving Word theme1.xml, styles.xml, settings.xml, fontTable.xml, headers & footers on re-export.
+        if let docDir = documentURL?.deletingLastPathComponent() {
+            let originalTemplate = docDir.appendingPathComponent(".can/original.docx")
+            if FileManager.default.fileExists(atPath: originalTemplate.path) {
+                let targetCanDir = temporary.appendingPathComponent(".can", isDirectory: true)
+                try? FileManager.default.createDirectory(at: targetCanDir, withIntermediateDirectories: true)
+                try? FileManager.default.copyItem(at: originalTemplate, to: targetCanDir.appendingPathComponent("original.docx"))
+            }
+        }
+        let normalized = normalizeForCommonMarkExport(text)
+        let stagedText = try stageMarkdownAssets(in: normalized, documentURL: documentURL, assetsDir: assetsDir)
+        _ = try await Task.detached(priority: .userInitiated) {
+            try RustEngineFFI.exportDOCX(markdown: stagedText, assetsRoot: temporary, destination: destination)
+        }.value
+    }
+
+    /// Ensures consecutive single-newline paragraphs stay distinct blocks when parsed by CommonMark,
+    /// while keeping `<!-- can:p ... -->` / `<!-- can:tbl ... -->` / `<!-- can:id=... -->` comments attached
+    /// to their target block and keeping GFM table rows contiguous.
+    private func normalizeForCommonMarkExport(_ text: String) -> String {
+        let rawLines = text.components(separatedBy: "\n")
+        var out = [String]()
+        out.reserveCapacity(rawLines.count * 2)
+        for line in rawLines {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if let prev = out.last {
+                let prevTrimmed = prev.trimmingCharacters(in: .whitespaces)
+                let prevIsEmpty = prevTrimmed.isEmpty
+                let currIsEmpty = trimmed.isEmpty
+                let prevIsComment = prevTrimmed.hasPrefix("<!-- can:") && prevTrimmed.hasSuffix(" -->")
+                let bothTable = prevTrimmed.hasPrefix("|") && trimmed.hasPrefix("|")
+                if !prevIsEmpty && !currIsEmpty && !prevIsComment && !bothTable {
+                    out.append("")
+                }
+            }
+            out.append(line)
+        }
+        return out.joined(separator: "\n")
+    }
+
+    private func stageMarkdownAssets(in text: String, documentURL: URL?, assetsDir: URL) throws -> String {
+        let pattern = "!\\[([^\\]\\n]*)\\]\\(([^)\\n]+)\\)"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
+        let ns = text as NSString
+        let matches = regex.matches(in: text, range: NSRange(location: 0, length: ns.length))
+        guard !matches.isEmpty else { return text }
+
+        let baseDir = documentURL?.deletingLastPathComponent()
+        let result = NSMutableString(string: text)
+        var imageIndex = 0
+        for match in matches.reversed() {
+            let alt = ns.substring(with: match.range(at: 1))
+            let rawPath = ns.substring(with: match.range(at: 2)).trimmingCharacters(in: .whitespaces)
+            let resolvedURL: URL? = if rawPath.hasPrefix("/") {
+                URL(fileURLWithPath: rawPath)
+            } else if rawPath.hasPrefix("file://") {
+                URL(string: rawPath)
+            } else if let baseDir {
+                baseDir.appendingPathComponent(rawPath)
+            } else {
+                nil
+            }
+            guard let fileURL = resolvedURL,
+                  FileManager.default.fileExists(atPath: fileURL.path),
+                  let image = NSImage(contentsOf: fileURL),
+                  let tiff = image.tiffRepresentation,
+                  let bitmap = NSBitmapImageRep(data: tiff),
+                  let pngData = bitmap.representation(using: .png, properties: [:]) else {
+                continue
+            }
+            imageIndex += 1
+            try FileManager.default.createDirectory(at: assetsDir, withIntermediateDirectories: true)
+            let fileName = "image-\(imageIndex).png"
+            try pngData.write(to: assetsDir.appendingPathComponent(fileName))
+            let replacement = "![\(alt)](assets/\(fileName))"
+            result.replaceCharacters(in: match.range, with: replacement)
+        }
+        return result as String
     }
 
     func save(_ edits: [Edit], in project: URL, base: UInt64) async throws -> SaveResult {
         struct Patch: Encodable { let edits: [Edit] }
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("CanWord-edits-" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
-                                                attributes: [.posixPermissions: 0o700])
+        let directory = try privateDirectory("CanWord-edits-")
         defer { try? FileManager.default.removeItem(at: directory) }
         let patch = directory.appendingPathComponent("patch.json")
         try JSONEncoder().encode(Patch(edits: edits)).write(to: patch)
@@ -111,8 +212,18 @@ struct Backend: Sendable {
         ])
     }
 
+    private func privateDirectory(_ prefix: String) throws -> URL {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(prefix + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        return directory
+    }
+
     private func request<Response: Decodable & Sendable>(_ arguments: [String]) async throws -> Response {
-        let processURL = executable
+        guard let processURL = executable else {
+            throw BackendError(message: "该高级项目操作需要外部 CLI 引擎 canword-engine。")
+        }
         return try await Task.detached(priority: .userInitiated) {
             let process = Process()
             let pipe = Pipe()

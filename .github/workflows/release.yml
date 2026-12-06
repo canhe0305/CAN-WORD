@@ -1,0 +1,48 @@
+name: Release macOS App
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install 1.96.0 --profile minimal
+
+      - name: Build and sign CAN WORD.app
+        env:
+          CANWORD_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY || '-' }}
+        run: |
+          sh can-word-m0-m1/tools/build_desktop.sh "/tmp/canword-release/CAN WORD.app"
+
+      - name: Package DMG, ZIP and SHA256SUMS
+        run: |
+          mkdir -p dist
+          VERSION="${GITHUB_REF_NAME:-v0.0.1}"
+          VERSION="${VERSION#v}"
+          ditto -c -k --sequesterRsrc --keepParent "/tmp/canword-release/CAN WORD.app" "dist/CAN-WORD-${VERSION}-macos-arm64.zip"
+
+          mkdir -p /tmp/canword-dmg
+          cp -R "/tmp/canword-release/CAN WORD.app" "/tmp/canword-dmg/CAN WORD.app"
+          ln -s /Applications /tmp/canword-dmg/Applications
+          hdiutil create -volname "CAN WORD" -srcfolder /tmp/canword-dmg -ov -format UDZO "dist/CAN-WORD-${VERSION}-macos-arm64.dmg"
+
+          (cd dist && shasum -a 256 "CAN-WORD-${VERSION}-macos-arm64.dmg" "CAN-WORD-${VERSION}-macos-arm64.zip" > SHA256SUMS.txt)
+
+      - name: Upload GitHub Release assets
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.dmg
+            dist/*.zip
+            dist/SHA256SUMS.txt

@@ -3,7 +3,9 @@ use crate::{
     opc::{zip_parts, Package, MAIN_TYPE},
     push_xml, Result, A, PIC, R, W, WP,
 };
-use can_format::{Block, Document, Image, Inline, Kind, Metadata, Table};
+use can_format::{
+    Block, BlockStyle, Document, Image, Inline, Kind, Marks, Metadata, Table, TextAlign,
+};
 use std::{collections::BTreeMap, fmt::Write as _, path::Path};
 
 const DECL: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
@@ -17,6 +19,15 @@ pub(crate) fn generate(
     document: &Document<'_>,
     read_asset: impl Fn(&Path) -> Result<Vec<u8>>,
 ) -> Result<Vec<u8>> {
+    generate_with_template(document, None, read_asset)
+}
+
+pub(crate) fn generate_with_template(
+    document: &Document<'_>,
+    template_docx: Option<&[u8]>,
+    read_asset: impl Fn(&Path) -> Result<Vec<u8>>,
+) -> Result<Vec<u8>> {
+    let template_pkg = template_docx.and_then(|raw| Package::read(raw).ok());
     let mut writer = Writer::new(&read_asset, document.metadata.page.text_width());
     let attached = anchors(&document.blocks)?;
     let mut main = format!("{DECL}<w:document xmlns:w=\"{W}\" xmlns:r=\"{R}\" xmlns:wp=\"{WP}\" xmlns:a=\"{A}\" xmlns:pic=\"{PIC}\"><w:body>");
@@ -31,9 +42,93 @@ pub(crate) fn generate(
         })?;
     }
     let page = &document.metadata.page;
+    let mut sect_refs = String::new();
+    let mut template_overrides = String::new();
+    let mut preserve_title_pg = false;
+    let mut preserve_doc_grid_pitch: Option<u32> = None;
+
+    if let Some(ref tpl) = template_pkg {
+        // Carry over self-contained Word theme, styles, settings, fontTable, and headers/footers
+        if let Some(theme_bytes) = tpl.parts.get("word/theme/theme1.xml") {
+            writer.relationship("theme", "theme/theme1.xml", false)?;
+            writer
+                .parts
+                .insert("word/theme/theme1.xml".into(), theme_bytes.clone());
+            write!(
+                template_overrides,
+                r#"<Override PartName="/word/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>"#
+            )?;
+        }
+        if let Some(settings_bytes) = tpl.parts.get("word/settings.xml") {
+            writer.relationship("settings", "settings.xml", false)?;
+            writer
+                .parts
+                .insert("word/settings.xml".into(), settings_bytes.clone());
+            write!(
+                template_overrides,
+                r#"<Override PartName="/word/settings.xml" ContentType="{BASE}settings+xml"/>"#
+            )?;
+        }
+        if let Some(font_table_bytes) = tpl.parts.get("word/fontTable.xml") {
+            writer.relationship("fontTable", "fontTable.xml", false)?;
+            writer
+                .parts
+                .insert("word/fontTable.xml".into(), font_table_bytes.clone());
+            write!(
+                template_overrides,
+                r#"<Override PartName="/word/fontTable.xml" ContentType="{BASE}fontTable+xml"/>"#
+            )?;
+        }
+        if let Some(hdr_bytes) = tpl.parts.get("word/header1.xml") {
+            let rid = writer.relationship("header", "header1.xml", false)?;
+            writer
+                .parts
+                .insert("word/header1.xml".into(), hdr_bytes.clone());
+            write!(
+                template_overrides,
+                r#"<Override PartName="/word/header1.xml" ContentType="{BASE}header+xml"/>"#
+            )?;
+            write!(
+                sect_refs,
+                r#"<w:headerReference w:type="default" r:id="rId{rid}"/>"#
+            )?;
+        }
+        if let Some(ftr_bytes) = tpl.parts.get("word/footer1.xml") {
+            let rid = writer.relationship("footer", "footer1.xml", false)?;
+            writer
+                .parts
+                .insert("word/footer1.xml".into(), ftr_bytes.clone());
+            write!(
+                template_overrides,
+                r#"<Override PartName="/word/footer1.xml" ContentType="{BASE}footer+xml"/>"#
+            )?;
+            write!(
+                sect_refs,
+                r#"<w:footerReference w:type="default" r:id="rId{rid}"/>"#
+            )?;
+        }
+        if let Ok(doc_xml) = crate::opc::xml(&tpl.parts[&tpl.main]) {
+            if let Ok(b) = crate::opc::body(&doc_xml) {
+                if let Some(sect) = b
+                    .children()
+                    .find(|n| n.is_element() && n.has_tag_name((W, "sectPr")))
+                {
+                    preserve_title_pg = sect
+                        .children()
+                        .any(|n| n.is_element() && n.has_tag_name((W, "titlePg")));
+                    preserve_doc_grid_pitch = sect
+                        .children()
+                        .find(|n| n.is_element() && n.has_tag_name((W, "docGrid")))
+                        .and_then(|g| g.attribute((W, "linePitch")))
+                        .and_then(|v| v.parse::<u32>().ok());
+                }
+            }
+        }
+    }
+
     write!(
         main,
-        r#"<w:sectPr><w:pgSz w:w="{}" w:h="{}"{} /><w:pgMar w:top="{}" w:right="{}" w:bottom="{}" w:left="{}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>"#,
+        r#"<w:sectPr>{sect_refs}<w:pgSz w:w="{}" w:h="{}"{} /><w:pgMar w:top="{}" w:right="{}" w:bottom="{}" w:left="{}" w:header="720" w:footer="720" w:gutter="0"/>"#,
         twips(page.width),
         twips(page.height),
         if page.landscape {
@@ -46,7 +141,22 @@ pub(crate) fn generate(
         twips(page.margin[2]),
         twips(page.margin[3])
     )?;
-    writer.finish(main, &document.metadata)
+    if preserve_title_pg {
+        main.push_str("<w:titlePg/>");
+    }
+    if let Some(pitch) = preserve_doc_grid_pitch {
+        write!(main, r#"<w:docGrid w:type="lines" w:linePitch="{pitch}"/>"#)?;
+    }
+    main.push_str("</w:sectPr></w:body></w:document>");
+    let template_styles = template_pkg
+        .as_ref()
+        .and_then(|tpl| tpl.parts.get("word/styles.xml").cloned());
+    writer.finish(
+        main,
+        &document.metadata,
+        template_styles,
+        template_overrides,
+    )
 }
 
 fn twips(emu: i64) -> i64 {
@@ -125,12 +235,23 @@ impl<'a> Writer<'a> {
         Ok(id)
     }
 
-    fn finish(mut self, main: String, metadata: &Metadata) -> Result<Vec<u8>> {
+    fn finish(
+        mut self,
+        main: String,
+        metadata: &Metadata,
+        template_styles: Option<Vec<u8>>,
+        template_overrides: String,
+    ) -> Result<Vec<u8>> {
         self.parts
             .insert("word/document.xml".into(), main.into_bytes());
-        self.parts
-            .insert("word/styles.xml".into(), styles(metadata)?.into_bytes());
-        let mut overrides = String::new();
+        self.parts.insert(
+            "word/styles.xml".into(),
+            match template_styles {
+                Some(bytes) => bytes,
+                None => styles(metadata)?.into_bytes(),
+            },
+        );
+        let mut overrides = template_overrides;
         if !self.numbering.is_empty() {
             self.relationship("numbering", "numbering.xml", false)?;
             self.parts.insert(
@@ -167,12 +288,11 @@ impl<'a> Writer<'a> {
         match &block.kind {
             Kind::Paragraph(items) | Kind::Heading(_, items) => {
                 output.push_str("<w:p>");
-                if let Kind::Heading(level, _) = block.kind {
-                    write!(
-                        output,
-                        r#"<w:pPr><w:pStyle w:val="Heading{level}"/></w:pPr>"#
-                    )?;
-                }
+                let heading_level = match block.kind {
+                    Kind::Heading(level, _) => Some(level),
+                    _ => None,
+                };
+                write_paragraph_props(output, heading_level, &block.style)?;
                 self.inlines(output, items)?;
                 for image in floats {
                     self.image(output, image, true)?;
@@ -216,8 +336,17 @@ impl<'a> Writer<'a> {
             match item {
                 Inline::Text(text, marks) => {
                     output.push_str("<w:r>");
-                    if marks.bold || marks.italic || marks.strike {
+                    if *marks != Marks::default() {
                         output.push_str("<w:rPr>");
+                        if let Some(family) = &marks.font_family {
+                            output.push_str(r#"<w:rFonts w:ascii=""#);
+                            push_xml(output, family)?;
+                            output.push_str(r#"" w:hAnsi=""#);
+                            push_xml(output, family)?;
+                            output.push_str(r#"" w:eastAsia=""#);
+                            push_xml(output, family)?;
+                            output.push_str(r#""/>"#);
+                        }
                         if marks.bold {
                             output.push_str("<w:b/>");
                         }
@@ -227,11 +356,39 @@ impl<'a> Writer<'a> {
                         if marks.strike {
                             output.push_str("<w:strike/>");
                         }
+                        if let Some(rgb) = marks.color_rgb {
+                            write!(output, r#"<w:color w:val="{rgb:06X}"/>"#)?;
+                        }
+                        if let Some(sz) = marks.size_half_pt {
+                            write!(output, r#"<w:sz w:val="{sz}"/><w:szCs w:val="{sz}"/>"#)?;
+                        }
+                        if marks.underline {
+                            output.push_str(r#"<w:u w:val="single"/>"#);
+                        }
+                        if let Some(bg) = marks.background_rgb {
+                            write!(
+                                output,
+                                r#"<w:shd w:val="clear" w:color="auto" w:fill="{bg:06X}"/>"#
+                            )?;
+                        }
+                        if marks.superscript {
+                            output.push_str(r#"<w:vertAlign w:val="superscript"/>"#);
+                        } else if marks.subscript {
+                            output.push_str(r#"<w:vertAlign w:val="subscript"/>"#);
+                        }
                         output.push_str("</w:rPr>");
                     }
-                    output.push_str(r#"<w:t xml:space="preserve">"#);
-                    push_xml(output, text)?;
-                    output.push_str("</w:t></w:r>");
+                    for (index, segment) in text.split('\t').enumerate() {
+                        if index != 0 {
+                            output.push_str("<w:tab/>");
+                        }
+                        if !segment.is_empty() {
+                            output.push_str(r#"<w:t xml:space="preserve">"#);
+                            push_xml(output, segment)?;
+                            output.push_str("</w:t>");
+                        }
+                    }
+                    output.push_str("</w:r>");
                 }
                 Inline::Break => output.push_str("<w:r><w:br/></w:r>"),
                 Inline::Link {
@@ -286,9 +443,10 @@ impl<'a> Writer<'a> {
             return fail("table cells are too narrow");
         }
         let total: i64 = widths.iter().sum();
+        let bdr_hex = format!("{:06X}", table.border_rgb.unwrap_or(0xB8BDC7));
         write!(
             output,
-            r#"<w:tbl><w:tblPr><w:tblW w:w="{total}" w:type="dxa"/><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>"#
+            r#"<w:tbl><w:tblPr><w:tblW w:w="{total}" w:type="dxa"/><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="{bdr_hex}"/><w:left w:val="single" w:sz="4" w:space="0" w:color="{bdr_hex}"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="{bdr_hex}"/><w:right w:val="single" w:sz="4" w:space="0" w:color="{bdr_hex}"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="{bdr_hex}"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="{bdr_hex}"/></w:tblBorders><w:tblLayout w:type="fixed"/></w:tblPr><w:tblGrid>"#
         )?;
         for width in &widths {
             write!(output, r#"<w:gridCol w:w="{width}"/>"#)?;
@@ -309,6 +467,17 @@ impl<'a> Writer<'a> {
                 )?;
                 if span > 1 {
                     write!(output, r#"<w:gridSpan w:val="{span}"/>"#)?;
+                }
+                if cell.row_span > 1 {
+                    output.push_str(r#"<w:vMerge w:val="restart"/>"#);
+                } else if cell.row_span == 0 {
+                    output.push_str("<w:vMerge/>");
+                }
+                if let Some(bg) = cell.bg_rgb {
+                    write!(
+                        output,
+                        r#"<w:shd w:val="clear" w:color="auto" w:fill="{bg:06X}"/>"#
+                    )?;
                 }
                 output.push_str("</w:tcPr><w:p>");
                 let align = format!("{:?}", table.alignment[column]).to_ascii_lowercase();
@@ -451,6 +620,93 @@ pub(crate) fn png_size(bytes: &[u8]) -> Result<(i64, i64)> {
         }
     }
     fail("PNG is missing complete image chunks")
+}
+
+fn write_paragraph_props(
+    output: &mut String,
+    heading_level: Option<u8>,
+    style: &BlockStyle,
+) -> Result<()> {
+    if heading_level.is_none() && style.is_empty() {
+        return Ok(());
+    }
+    output.push_str("<w:pPr>");
+    if let Some(level) = heading_level {
+        write!(output, r#"<w:pStyle w:val="Heading{level}"/>"#)?;
+    }
+    if !style.borders.is_empty() {
+        output.push_str("<w:pBdr>");
+        for (tag, edge) in [
+            ("top", style.borders.top),
+            ("left", style.borders.left),
+            ("bottom", style.borders.bottom),
+            ("right", style.borders.right),
+        ] {
+            if let Some(e) = edge {
+                write!(
+                    output,
+                    r#"<w:{tag} w:val="single" w:sz="{}" w:space="4" w:color="{:06X}"/>"#,
+                    e.width_eighth_pt, e.color_rgb
+                )?;
+            }
+        }
+        output.push_str("</w:pBdr>");
+    }
+    if let Some(pbg) = style.pbg_rgb {
+        write!(
+            output,
+            r#"<w:shd w:val="clear" w:color="auto" w:fill="{pbg:06X}"/>"#
+        )?;
+    }
+    if style.space_before_twips.is_some()
+        || style.space_after_twips.is_some()
+        || style.line_240.is_some()
+        || style.line_exact_twips.is_some()
+    {
+        output.push_str("<w:spacing");
+        if let Some(before) = style.space_before_twips {
+            write!(output, r#" w:before="{before}""#)?;
+        }
+        if let Some(after) = style.space_after_twips {
+            write!(output, r#" w:after="{after}""#)?;
+        }
+        if let Some(exact) = style.line_exact_twips {
+            write!(output, r#" w:line="{exact}" w:lineRule="exact""#)?;
+        } else if let Some(line) = style.line_240 {
+            write!(output, r#" w:line="{line}" w:lineRule="auto""#)?;
+        }
+        output.push_str("/>");
+    }
+    if style.left_indent_twips.is_some()
+        || style.right_indent_twips.is_some()
+        || style.first_line_twips.is_some()
+        || style.hanging_twips.is_some()
+    {
+        output.push_str("<w:ind");
+        if let Some(left) = style.left_indent_twips {
+            write!(output, r#" w:left="{left}""#)?;
+        }
+        if let Some(right) = style.right_indent_twips {
+            write!(output, r#" w:right="{right}""#)?;
+        }
+        if let Some(hang) = style.hanging_twips {
+            write!(output, r#" w:hanging="{hang}""#)?;
+        } else if let Some(first) = style.first_line_twips {
+            write!(output, r#" w:firstLine="{first}""#)?;
+        }
+        output.push_str("/>");
+    }
+    if let Some(align) = style.align {
+        let val = match align {
+            TextAlign::Left => "left",
+            TextAlign::Center => "center",
+            TextAlign::Right => "right",
+            TextAlign::Both => "both",
+        };
+        write!(output, r#"<w:jc w:val="{val}"/>"#)?;
+    }
+    output.push_str("</w:pPr>");
+    Ok(())
 }
 
 fn styles(metadata: &Metadata) -> Result<String> {

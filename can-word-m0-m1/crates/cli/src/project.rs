@@ -561,7 +561,7 @@ fn same_text_block(left: &Kind, right: &Kind) -> bool {
             .iter()
             .flat_map(|item| match item {
                 can_format::Inline::Text(text, marks) => {
-                    text.chars().map(|ch| (ch, *marks)).collect()
+                    text.chars().map(|ch| (ch, marks.clone())).collect()
                 }
                 _ => Vec::new(),
             })

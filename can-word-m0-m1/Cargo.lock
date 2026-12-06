@@ -50,12 +50,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "can-engine-ffi"
+version = "0.0.1"
+dependencies = [
+ "can-format",
+ "can-layout",
+ "can-ooxml",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "can-format"
 version = "0.0.1"
 dependencies = [
  "can-document-core",
  "pulldown-cmark",
  "yaml-rust2",
+]
+
+[[package]]
+name = "can-layout"
+version = "0.0.1"
+dependencies = [
+ "can-format",
+ "serde",
 ]
 
 [[package]]

@@ -1,0 +1,4 @@
+module CCanEngine {
+    header "can_engine.h"
+    export *
+}

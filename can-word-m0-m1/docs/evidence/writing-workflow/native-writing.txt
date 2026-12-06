@@ -1,0 +1,7 @@
+Verified TextKit 2 multiline input, insertion, dirty tracking, Markdown reopen and literal DOCX export.
+paragraphs=1000 bytes=68000 samples=100 p50_ms=0.2495 p95_ms=0.390375 p99_ms=0.419875
+paragraphs=10000 bytes=680000 samples=100 p50_ms=0.242542 p95_ms=0.258875 p99_ms=0.298834
+Scope: synchronous NSTextView.insertText calls; debug build; no display timing or cross-app comparison.
+Generated documents: /Users/canheyang/Documents/GitHub/CAN-WORD/can-word-m0-m1/target/desktop/writing-smoke-170804
+c1b6ffe016d5f102b913fbda2f44a9a51895eff772d92274ca54c36f305f4a59  /Users/canheyang/Documents/GitHub/CAN-WORD/can-word-m0-m1/target/desktop/writing-smoke-170804/Writing.docx
+9a67f7c48d0e1934b59fce188ea4bc4ba320202590199c53a8e1feb7555f4ad2  /Users/canheyang/Documents/GitHub/CAN-WORD/can-word-m0-m1/target/desktop/writing-smoke-170804/Writing.md

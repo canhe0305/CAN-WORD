@@ -276,6 +276,7 @@ fn fixed_table(value: &str, lines: &mut Lines<'_>, width: i64) -> Result<Kind, E
         header: false,
         widths: Some(widths),
         id: id.map(str::to_owned),
+        border_rgb: None,
     }))
 }
 
@@ -330,7 +331,12 @@ fn read_row(lines: &mut Lines<'_>, columns: usize) -> Result<Vec<Cell>, Error> {
             },
             _ => return Err(Error::new("cell requires one paragraph")),
         };
-        row.push(Cell { content, span });
+        row.push(Cell {
+            content,
+            span,
+            row_span: 1,
+            bg_rgb: None,
+        });
     }
     if covered != columns {
         return Err(Error::new("table row does not cover its grid"));
