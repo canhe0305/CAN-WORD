@@ -1,10 +1,11 @@
-name: Can.word checks
+name: CAN WORD checks
 
 on: [push, pull_request]
 
 jobs:
   rust:
     strategy:
+      fail-fast: false
       matrix:
         os: [macos-15, windows-latest]
     runs-on: ${{ matrix.os }}

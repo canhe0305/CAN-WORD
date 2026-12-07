@@ -272,6 +272,7 @@ fn markdown_format_matches_docx_generation_and_is_idempotent() {
     )
     .unwrap();
     let original = read(&reference)
+        .replace("\r\n", "\n")
         .replacen("# Can.word", "#   Can.word", 1)
         .replace('\n', "\r\n");
     fs::write(&source, &original).unwrap();
