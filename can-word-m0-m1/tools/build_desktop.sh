@@ -42,7 +42,7 @@ if [ "$configuration" = "release" ]; then
 fi
 
 xattr -cr "$bundle"
-codesign --force --deep --sign "$sign_id" --identifier org.canword.desktop "$bundle"
+codesign --force --deep --sign "$sign_id" --identifier app.can.word "$bundle"
 codesign --verify --deep --strict --verbose=2 "$bundle"
 
 rm -rf "$out"

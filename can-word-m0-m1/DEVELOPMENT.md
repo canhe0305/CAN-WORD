@@ -1,5 +1,11 @@
 # Can.word 开发记录
 
+## 2026-12-12 · Bundle ID 迁移为 `app.can.word`
+
+- **变更范围**：仅修改 [Info.plist](apps/desktop/Info.plist)（`CFBundleIdentifier` 与 `CFBundleURLName`）及 [build_desktop.sh](tools/build_desktop.sh)（`codesign --identifier`），未改动任何界面代码。
+- **验证**：`sh tools/build_desktop.sh --debug` 构建通过，`codesign --verify --deep --strict` 校验通过，`codesign -dvv` 确认 `Identifier=app.can.word`。
+- **待用户确认后执行**：退出 `/Applications` 中的旧版并删除后，再安装新版并执行 `lsregister -f` 重新登记 `.docx` 关联。
+
 ## 2026-12-12 · 接入 CAN 系列：`canword text`、`canword mcp` 与 `~/.can/apps` 注册
 
 - **`canword text <docx|md|项目目录> [--json]`（[text.rs](crates/cli/src/text.rs)）**：只读提取纯文本。默认直接输出文本，便于 `canword text a.docx | cantranslate translate --to en`；加 `--json` 输出含 `text`、`sourceHash`、`blocks`、`chars` 的报告。块之间空一行，表格单元格以制表符分隔，列表每项一行；图片、不透明与不支持的对象跳过。失败时文本模式写 stderr、退出码 1。这是唯一默认不输出 JSON 的命令。

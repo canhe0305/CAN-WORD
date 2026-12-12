@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAN SERIES — 本地原生桌面文档与语言器物（CAN PDF · CAN WORD · CAN TRANSLATE）</title>
+  <meta name="description" content="CAN SERIES 是一套基于 Rust 的本地优先原生桌面工具系列，包含 CAN PDF、CAN WORD 与 CAN TRANSLATE。三款软件独立下载、无需中心管家，安装任意两款即可通过本地对等协议自动发现与协同。" />
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <style>
+    :root {
+      --canvas: #ededeb;
+      --canvas-deep: #e4e4e0;
+      --paper: #fdfdfc;
+      --paper-soft: #f6f6f3;
+      --ink: #1e201d;
+      --ink-soft: #3b3e39;
+      --muted: #6e726c;
+      --accent: #2f3833;
+      --accent-hover: #1e2521;
+      --line: rgba(30, 32, 29, 0.11);
+      --line-strong: rgba(30, 32, 29, 0.22);
+      --tag-bg: #e7eae5;
+      --tag-ink: #343d38;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Segoe UI Variable", "Microsoft YaHei UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--canvas);
+      color: var(--ink);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 0 28px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(237, 237, 235, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .nav {
+      height: 62px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.08em;
+    }
+
+    .brand-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .nav-links a {
+      transition: color 0.16s ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--ink);
+    }
+
+    .lang-btn {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink);
+      background: var(--paper);
+      border: 1px solid var(--line-strong);
+      border-radius: 999px;
+      padding: 5px 11px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .lang-btn:hover {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+    }
+
+    /* Hero */
+    .hero {
+      padding: 86px 0 72px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .kicker {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 22px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .kicker::before {
+      content: "";
+      width: 24px;
+      height: 1px;
+      background: var(--muted);
+    }
+
+    h1 {
+      font-size: clamp(34px, 5vw, 56px);
+      font-weight: 700;
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      max-width: 820px;
+      margin-bottom: 22px;
+    }
+
+    .hero-lead {
+      font-size: 17px;
+      color: var(--ink-soft);
+      max-width: 660px;
+      margin-bottom: 48px;
+      line-height: 1.75;
+    }
+
+    /* Three Icons Stage */
+    .stage {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+
+    .stage-card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 32px 24px 26px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    .stage-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--line-strong);
+      box-shadow: 0 22px 44px rgba(30, 32, 29, 0.07);
+    }
+
+    .stage-index {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      align-self: flex-start;
+      margin-bottom: 10px;
+    }
+
+    .stage-icon {
+      width: 148px;
+      height: 148px;
+      object-fit: contain;
+      margin: 6px 0 20px;
+      transition: transform 0.25s ease;
+    }
+
+    .stage-card:hover .stage-icon {
+      transform: scale(1.03);
+    }
+
+    .stage-name {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      margin-bottom: 6px;
+    }
+
+    .stage-role {
+      font-size: 13.5px;
+      color: var(--muted);
+      margin-bottom: 16px;
+      min-height: 44px;
+    }
+
+    .stage-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--tag-ink);
+      background: var(--tag-bg);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    /* Sections */
+    section {
+      padding: 84px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .sec-head {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 32px;
+      margin-bottom: 48px;
+      align-items: baseline;
+    }
+
+    .sec-num {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .sec-title {
+      font-size: clamp(26px, 3.2vw, 34px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      margin-bottom: 12px;
+    }
+
+    .sec-desc {
+      font-size: 15.5px;
+      color: var(--ink-soft);
+      max-width: 640px;
+    }
+
+    /* Philosophy */
+    .phil-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    .manifesto {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 36px;
+    }
+
+    .manifesto p {
+      font-size: 15.5px;
+      color: var(--ink-soft);
+      margin-bottom: 18px;
+      line-height: 1.8;
+    }
+
+    .manifesto p:last-child {
+      margin-bottom: 0;
+    }
+
+    .manifesto strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    .material-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .material-item {
+      background: var(--paper-soft);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      display: grid;
+      grid-template-columns: 56px 1fr;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .material-item img {
+      width: 56px;
+      height: 56px;
+      object-fit: contain;
+    }
+
+    .material-item h3 {
+      font-size: 14.5px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .material-item p {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    /* Instruments Detail */
+    .inst-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .inst-card {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 36px;
+      display: grid;
+      grid-template-columns: 240px 1fr;
+      gap: 40px;
+      align-items: start;
+    }
+
+    .inst-left {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .inst-left img {
+      width: 92px;
+      height: 92px;
+      object-fit: contain;
+    }
+
+    .inst-code {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+
+    .inst-name {
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.15;
+    }
+
+    .inst-tagline {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .inst-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 15px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--paper);
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+      font-size: 12.5px;
+      font-weight: 500;
+      transition: background 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      background: var(--canvas);
+    }
+
+    .inst-summary {
+      font-size: 15.5px;
+      color: var(--ink-soft);
+      margin-bottom: 22px;
+      line-height: 1.75;
+    }
+
+    .inst-points {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px 24px;
+      margin-bottom: 22px;
+    }
+
+    .inst-point h4 {
+      font-size: 13.5px;
+      font-weight: 700;
+      margin-bottom: 3px;
+    }
+
+    .inst-point p {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
+    .inst-cli {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-soft);
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 11px 14px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    /* Peer Ecosystem Interactive */
+    .eco-panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 36px;
+    }
+
+    .eco-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 28px;
+    }
+
+    .eco-tab {
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 15px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: transparent;
+      color: var(--ink-soft);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .eco-tab.active,
+    .eco-tab:hover {
+      background: var(--ink);
+      color: var(--paper);
+      border-color: var(--ink);
+    }
+
+    .eco-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      align-items: stretch;
+    }
+
+    .eco-diagram {
+      background: var(--paper-soft);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+    }
+
+    .eco-nodes {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .eco-node {
+      flex: 1;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 10px;
+      text-align: center;
+      opacity: 0.48;
+      transition: opacity 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .eco-node.lit {
+      opacity: 1;
+      border-color: var(--ink);
+      transform: translateY(-2px);
+    }
+
+    .eco-node img {
+      width: 44px;
+      height: 44px;
+      object-fit: contain;
+      margin-bottom: 6px;
+    }
+
+    .eco-node span {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .eco-arrow {
+      font-family: var(--mono);
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .eco-flow-note {
+      font-size: 14px;
+      color: var(--ink-soft);
+      line-height: 1.7;
+    }
+
+    .eco-code {
+      background: #1d1f1c;
+      color: #e7eae5;
+      border-radius: var(--radius-md);
+      padding: 22px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.7;
+      overflow-x: auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .eco-code-head {
+      font-size: 11px;
+      color: #9ba199;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      padding-bottom: 10px;
+    }
+
+    .eco-code pre {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Spec Table */
+    .spec-wrap {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--line);
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    th {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: var(--paper-soft);
+      font-weight: 600;
+    }
+
+    td:first-child {
+      font-weight: 600;
+      color: var(--ink);
+      width: 180px;
+    }
+
+    td {
+      color: var(--ink-soft);
+    }
+
+    /* Footer */
+    footer {
+      padding: 54px 0 68px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .foot-grid {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .foot-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .foot-links a:hover {
+      color: var(--ink);
+    }
+
+    /* Responsive */
+    @media (max-width: 860px) {
+      .stage,
+      .phil-grid,
+      .eco-grid {
+        grid-template-columns: 1fr;
+      }
+      .sec-head,
+      .inst-card {
+        grid-template-columns: 1fr;
+        gap: 18px;
+      }
+      .inst-points {
+        grid-template-columns: 1fr;
+      }
+      .nav-links {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#top">
+        <span>CAN SERIES</span>
+        <span class="brand-sub">01 · 02 · 03</span>
+      </a>
+      <div class="nav-right">
+        <nav class="nav-links">
+          <a href="#philosophy" data-i18n="nav_phil">设计概念</a>
+          <a href="#instruments" data-i18n="nav_inst">三款器物</a>
+          <a href="#ecosystem" data-i18n="nav_eco">对等互联</a>
+          <a href="#specs" data-i18n="nav_spec">技术规格</a>
+        </nav>
+        <button id="langToggle" class="lang-btn" type="button">EN</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <div class="hero">
+      <div class="container">
+        <div class="kicker" data-i18n="hero_kicker">LOCAL-FIRST DESKTOP SUITE · RUST NATIVE · MACOS &amp; WINDOWS</div>
+        <h1 data-i18n="hero_title">三件独立器物，<br />一套本地工作台。</h1>
+        <p class="hero-lead" data-i18n="hero_lead">
+          CAN SERIES 由 CAN PDF、CAN WORD 与 CAN TRANSLATE 组成。每一款都可以单独下载、离线运行，不设账号门槛，也不附带中心管家；当你的电脑上安装了其中任意两款，它们便通过本地对等协议自动发现并协同工作。
+        </p>
+
+        <div class="stage">
+          <a class="stage-card" href="#can-pdf">
+            <span class="stage-index">01 / ARCHIVE</span>
+            <img class="stage-icon" src="./assets/can-pdf.png" alt="CAN PDF icon" />
+            <div class="stage-name">CAN PDF</div>
+            <p class="stage-role" data-i18n="stage_pdf_role">约 11 MB 原生离线 PDF 阅读、原位改字、签章与系统 OCR</p>
+            <span class="stage-meta">Rust · Tauri v2 · canpdf</span>
+          </a>
+
+          <a class="stage-card" href="#can-word">
+            <span class="stage-index">02 / STRUCTURE</span>
+            <img class="stage-icon" src="./assets/can-word.png" alt="CAN WORD icon" />
+            <div class="stage-name">CAN WORD</div>
+            <p class="stage-role" data-i18n="stage_word_role">Markdown 权威内核与无损 DOCX 回写的原生写作排版器</p>
+            <span class="stage-meta">Rust Core · OOXML · Layout</span>
+          </a>
+
+          <a class="stage-card" href="#can-translate">
+            <span class="stage-index">03 / LANGUAGE</span>
+            <img class="stage-icon" src="./assets/can-translate.png" alt="CAN TRANSLATE icon" />
+            <div class="stage-name">CAN TRANSLATE</div>
+            <p class="stage-role" data-i18n="stage_tr_role">单模型本地 GPU 翻译、原位截屏译与实时同声传译</p>
+            <span class="stage-meta">Gemma 4 · LiteRT · Loopback</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 01 Philosophy -->
+    <section id="philosophy">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-num">01 · PHILOSOPHY</div>
+          <div>
+            <h2 class="sec-title" data-i18n="phil_title">软件应当像器物，而不是租借的柜台。</h2>
+            <p class="sec-desc" data-i18n="phil_desc">当代桌面工具普遍滑向两个负担：动辄数百兆的浏览器壳子，以及必须登录云端才能触碰自己文件的订阅体系。CAN SERIES 选择回到本机秩序。</p>
+          </div>
+        </div>
+
+        <div class="phil-grid">
+          <div class="manifesto">
+            <p data-i18n="phil_p1">
+              <strong>文件永远属于本地磁盘。</strong>没有强制账号、没有遥测埋点、没有把稿件静默上传到远端服务器的默认行为。断掉网络，阅读、排版、签章、OCR 与本地大模型翻译照常运转。
+            </p>
+            <p data-i18n="phil_p2">
+              <strong>保持各自克制的边界。</strong>我们拒绝把 PDF、文字处理与大模型塞进一个臃肿的巨无霸套件。每款软件守住自己的体量与职责，共享同一套纸面中性视觉秩序（<code>#ededeb</code> / <code>#fdfdfc</code> / <code>#252724</code>），打开即直接面对文档本身。
+            </p>
+            <p data-i18n="phil_p3">
+              <strong>静态合入协议，分发彻底独立。</strong>生态协同不依赖外置后台管家。每个二进制内部仅静态链接数十 KB 的对等协议层，装一个是一个，装两个即连通。
+            </p>
+          </div>
+
+          <div class="material-list">
+            <div class="material-item">
+              <img src="./assets/can-pdf.png" alt="Paper pulp sphere" />
+              <div>
+                <h3 data-i18n="mat_pdf_title">纸浆与经纬 · CAN PDF</h3>
+                <p data-i18n="mat_pdf_desc">手工纸浆般的温润肌理与稳定经纬，对应定稿、批注、签章与长期归档的物理确定性。</p>
+              </div>
+            </div>
+            <div class="material-item">
+              <img src="./assets/can-word.png" alt="Woven cables" />
+              <div>
+                <h3 data-i18n="mat_word_title">编织线缆与金属扣 · CAN WORD</h3>
+                <p data-i18n="mat_word_desc">多股线缆彼此穿插又被金属扣精准固定，象征将散落思绪编织为严谨结构，同时保真留存既有文档关系。</p>
+              </div>
+            </div>
+            <div class="material-item">
+              <img src="./assets/can-translate.png" alt="Metal and fabric transition" />
+              <div>
+                <h3 data-i18n="mat_tr_title">冷金属与绿织物的过渡 · CAN TRANSLATE</h3>
+                <p data-i18n="mat_tr_desc">两种异质材质在曲面中自然过渡，代表不同语言与媒介（文本、画面、语音）在本地算力中的无痕转译。</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 Instruments -->
+    <section id="instruments">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-num">02 · INSTRUMENTS</div>
+          <div>
+            <h2 class="sec-title" data-i18n="inst_title">三款独立器物</h2>
+            <p class="sec-desc" data-i18n="inst_desc">针对日常知识工作中最核心的三件事——阅览定稿、结构写作与跨语理解——各自独立演进，共用同一套工程纪律。</p>
+          </div>
+        </div>
+
+        <div class="inst-stack">
+          <!-- CAN PDF -->
+          <article id="can-pdf" class="inst-card">
+            <div class="inst-left">
+              <img src="./assets/can-pdf.png" alt="CAN PDF" />
+              <div class="inst-code">01 / APP.CAN.PDF</div>
+              <div class="inst-name">CAN PDF</div>
+              <div class="inst-tagline" data-i18n="pdf_tag">11 MB 级纯本地离线 PDF 工作区</div>
+              <div class="inst-actions">
+                <a class="btn-primary" href="https://github.com/canhe0305/CAN-PDF/releases" target="_blank" rel="noreferrer" data-i18n="btn_download">获取安装包</a>
+                <a class="btn-ghost" href="https://canhe0305.github.io/CAN-PDF/" target="_blank" rel="noreferrer" data-i18n="btn_detail">单品详情</a>
+              </div>
+            </div>
+            <div>
+              <p class="inst-summary" data-i18n="pdf_sum">
+                直接复用操作系统原生 WebView、系统字体与离线 OCR 接口，彻底剥离 Chromium 与 Java 运行时。通过内存映射（mmap）顺畅处理大体积 PDF，将阅读、编辑、页面组织与签章收敛在安静的四模式工作区中。
+              </p>
+              <div class="inst-points">
+                <div class="inst-point">
+                  <h4 data-i18n="pdf_f1_t">行级原位改字与字体子集化</h4>
+                  <p data-i18n="pdf_f1_d">调用本机已安装字体并在 Rust 中完成 TrueType 子集嵌入，修改文字不破坏原有版面与体积。</p>
+                </div>
+                <div class="inst-point">
+                  <h4 data-i18n="pdf_f2_t">系统原生离线 OCR</h4>
+                  <p data-i18n="pdf_f2_d">macOS 直调 Apple Vision，Windows 直调 WinRT OCR，扫描件识别无需下载数百兆模型。</p>
+                </div>
+                <div class="inst-point">
+                  <h4 data-i18n="pdf_f3_t">页面拼装与原子写盘</h4>
+                  <p data-i18n="pdf_f3_d">支持合并、拆分、旋转、删页与电子签名，所有写盘操作先校验临时文件再原子替换。</p>
+                </div>
+                <div class="inst-point">
+                  <h4 data-i18n="pdf_f4_t">独立 CLI 与 MCP 接入</h4>
+                  <p data-i18n="pdf_f4_d">内置 <code>canpdf</code> 二进制，暴露 7 项 <code>--json</code> 命令与 MCP <code>stdio</code> 工具供 Agent 直接调用。</p>
+                </div>
+              </div>
+              <div class="inst-cli">canpdf text paper.pdf --pages 1-3 | cantranslate translate --to zh-CN --mode academic</div>
+            </div>
+          </article>
+
+          <!-- CAN WORD -->
+          <article id="can-word" class="inst-card">
+            <div class="inst-left">
+              <img src="./assets/can-word.png" alt="CAN WORD" />
+              <div class="inst-code">02 / APP.CAN.WORD</div>
+              <div class="inst-name">CAN WORD</div>
+              <div class="inst-tagline" data-i18n="word_tag">源码可控、原包保真的原生文档处理器</div>
+              <div class="inst-actions">
+                <a class="btn-primary" href="https://github.com/canhe0305/CAN-WORD" target="_blank" rel="noreferrer" data-i18n="btn_repo">查看仓库</a>
+              </div>
+            </div>
+            <div>
+              <p class="inst-summary" data-i18n="word_sum">
+                以最小机制与故障隔离思想构建 Rust 文档内核。将可读的 Markdown 与兼容资源作为持久化权威，同时完整保留导入 DOCX 的原包与未知对象——未修改内容回写字节一致，局部修订只触及获准范围。
+              </p>
+              <div class="inst-points">
+                <div class="inst-point">
+                  <h4 data-i18n="word_f1_t">单写者事务与版本化快照</h4>
+                  <p data-i18n="word_f1_d">Rust 内核专注维护一致性、块级索引与有界历史，布局、导出与 AI 均运行在独立边界之外。</p>
+                </div>
+                <div class="inst-point">
+                  <h4 data-i18n="word_f2_t">严格保真的 DOCX 往返</h4>
+                  <p data-i18n="word_f2_d">拒绝静默丢弃复杂表格、样式或未知 OOXML 关系；遇到可能损毁数据的冲突时明确阻断提示。</p>
+                </div>
+                <div class="inst-point">
+                  <h4 data-i18n="word_f3_t">独立分页与中文排版</h4>
+                  <p data-i18n="word_f3_d">围绕分页、浮动、环绕与续排构建原生排版引擎，从底层兼顾中文 IME、CJK 标点与无障碍支持。</p>
+                </div>
+                <div class="inst-point">
+                  <h4 data-i18n="word_f4_t">与 PDF / 翻译自然衔接</h4>
+                  <p data-i18n="word_f4_d">撰写定稿可直接导出并移交 CAN PDF 审阅签章，长文与双语段落可直接调用本地 CAN TRANSLATE。</p>
+                </div>
+              </div>
+              <div class="inst-cli">Markdown Source + Original OOXML Package → Versioned Snapshot → Lossless DOCX / Print PDF</div>
+            </div>
+          </article>
+
+          <!-- CAN TRANSLATE -->
+          <article id="can-translate" class="inst-card">
+            <div class="inst-left">
+              <img src="./assets/can-translate.png" alt="CAN TRANSLATE" />
+              <div class="inst-code">03 / APP.CAN.TRANSLATE</div>
+              <div class="inst-name">CAN TRANSLATE</div>
+              <div class="inst-tagline" data-i18n="tr_tag">本地优先 AI 翻译、原位截屏译与同声传译</div>
+              <div class="inst-actions">
+                <a class="btn-primary" href="https://github.com/canhe0305/CAN-TRANSLATION/releases" target="_blank" rel="noreferrer" data-i18n="btn_download">获取安装包</a>
+                <a class="btn-ghost" href="https://canhe0305.github.io/CAN-TRANSLATION/" target="_blank" rel="noreferrer" data-i18n="btn_detail">单品详情</a>
+              </div>
+            </div>
+            <div>
+              <p class="inst-summary" data-i18n="tr_sum">
+                采用单模型架构：本地文本翻译、原位截屏翻译与实时同声传译全部跑在同一个 Gemma 4 E2B（LiteRT-LM GPU）引擎上，无需叠加多套语音模型；同时也支持一键切换 DeepSeek、GLM、OpenAI、Anthropic 与 Ollama。
+              </p>
+              <div class="inst-points">
+                <div class="inst-point">
+                  <h4 data-i18n="tr_f1_t">原位截屏翻译（⌘⇧S / Ctrl+Alt+S）</h4>
+                  <p data-i18n="tr_f1_d">基于 ScreenCaptureKit 与 Apple Vision / WinRT 离线 OCR，无全屏切换动画，译文直接覆盖在原文位置。</p>
+                </div>
+                <div class="inst-point">
+                  <h4 data-i18n="tr_f2_t">系统音频与麦克风同声传译</h4>
+                  <p data-i18n="tr_f2_d">支持本机系统内录与麦克风双源采集、VAD 智能断句与双语字幕悬浮条，离线即可应对会议与课程。</p>
+                </div>
+                <div class="inst-point">
+                  <h4 data-i18n="tr_f3_t">占位符保护与多文体模式</h4>
+                  <p data-i18n="tr_f3_d">自动保护代码块、公式与 URL 不被破坏，提供直译、自然、学术、技术、忠实五种译文口径。</p>
+                </div>
+                <div class="inst-point">
+                  <h4 data-i18n="tr_f4_t">生态共享本地回环服务</h4>
+                  <p data-i18n="tr_f4_d">运行时在 <code>127.0.0.1</code> 暴露带随机 Token 鉴权的 HTTP/SSE 接口，供 CAN PDF 与 CAN WORD 零冷启动复用模型。</p>
+                </div>
+              </div>
+              <div class="inst-cli">GET http://127.0.0.1:17890/v1/health · POST /v1/translate/stream (SSE + Bearer Token)</div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 Peer Ecosystem -->
+    <section id="ecosystem">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-num">03 · PEER ECOSYSTEM</div>
+          <div>
+            <h2 class="sec-title" data-i18n="eco_title">无管家的对等互联</h2>
+            <p class="sec-desc" data-i18n="eco_desc">三款软件共享一个极轻的静态协议层 <code>can-protocol</code>。不装中心客户端、不常驻额外守护进程，任意安装其中两款，即自动完成发现、鉴权与算力复用。</p>
+          </div>
+        </div>
+
+        <div class="eco-panel">
+          <div class="eco-tabs" role="tablist">
+            <button class="eco-tab active" data-flow="pdf-tr" type="button" data-i18n="tab_pdf_tr">PDF 划词直连本地翻译</button>
+            <button class="eco-tab" data-flow="word-pdf" type="button" data-i18n="tab_word_pdf">Word 定稿移交 PDF 签章</button>
+            <button class="eco-tab" data-flow="cold-start" type="button" data-i18n="tab_cold">未启动时的静默按需拉起</button>
+            <button class="eco-tab" data-flow="agent" type="button" data-i18n="tab_agent">AI Agent 统一编排</button>
+          </div>
+
+          <div class="eco-grid">
+            <div class="eco-diagram">
+              <div class="eco-nodes">
+                <div class="eco-node lit" id="node-pdf">
+                  <img src="./assets/can-pdf.png" alt="CAN PDF" />
+                  <span>CAN PDF</span>
+                </div>
+                <div class="eco-arrow">⇄</div>
+                <div class="eco-node" id="node-word">
+                  <img src="./assets/can-word.png" alt="CAN WORD" />
+                  <span>CAN WORD</span>
+                </div>
+                <div class="eco-arrow">⇄</div>
+                <div class="eco-node lit" id="node-tr">
+                  <img src="./assets/can-translate.png" alt="CAN TRANSLATE" />
+                  <span>CAN TRANSLATE</span>
+                </div>
+              </div>
+              <p class="eco-flow-note" id="ecoNote"></p>
+            </div>
+
+            <div class="eco-code">
+              <div class="eco-code-head" id="ecoCodeHead">~/.can/runtime/can-translate.json</div>
+              <pre id="ecoCodeBody"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 Specifications -->
+    <section id="specs">
+      <div class="container">
+        <div class="sec-head">
+          <div class="sec-num">04 · SPECIFICATIONS</div>
+          <div>
+            <h2 class="sec-title" data-i18n="spec_title">工程规格对照</h2>
+            <p class="sec-desc" data-i18n="spec_desc">以可验证的事实边界替代宣传口径。所有组件均为原生桌面编译，支持 macOS (Apple Silicon) 与 Windows x64。</p>
+          </div>
+        </div>
+
+        <div class="spec-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th data-i18n="sp_col_item">维度</th>
+                <th>CAN PDF</th>
+                <th>CAN WORD</th>
+                <th>CAN TRANSLATE</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-i18n="sp_r1">核心底座</td>
+                <td>Rust + Tauri v2 + mmap / lopdf</td>
+                <td>Rust Document Core + OOXML</td>
+                <td>Rust + Tauri v2 + LiteRT-LM</td>
+              </tr>
+              <tr>
+                <td data-i18n="sp_r2">离线能力</td>
+                <td data-i18n="sp_r2_pdf">100% 离线（含系统原生 OCR）</td>
+                <td data-i18n="sp_r2_word">100% 离线（编辑、排版、DOCX 导出）</td>
+                <td data-i18n="sp_r2_tr">本地 Gemma 4 离线 + 可选多云端路由</td>
+              </tr>
+              <tr>
+                <td data-i18n="sp_r3">数据与凭证</td>
+                <td data-i18n="sp_r3_pdf">本地磁盘原子写盘，无账号</td>
+                <td data-i18n="sp_r3_word">Markdown 源码 + 原包保留</td>
+                <td data-i18n="sp_r3_tr">本地 SQLite + 系统钥匙串 Keyring</td>
+              </tr>
+              <tr>
+                <td data-i18n="sp_r4">生态接口</td>
+                <td><code>canpdf --json</code> · MCP <code>stdio</code> · Plugins</td>
+                <td><code>can-protocol</code> · CLI / Snapshot</td>
+                <td><code>cantranslate --json</code> · MCP · <code>127.0.0.1</code> SSE</td>
+              </tr>
+              <tr>
+                <td data-i18n="sp_r5">运行依赖</td>
+                <td data-i18n="sp_r5_pdf">零额外依赖（复用系统 WebView）</td>
+                <td data-i18n="sp_r5_word">零额外依赖（纯原生二进制）</td>
+                <td data-i18n="sp_r5_tr">内置 LiteRT 运行时，按需下载模型</td>
+              </tr>
+              <tr>
+                <td data-i18n="sp_r6">目标平台</td>
+                <td colspan="3">macOS (arm64 / x64) · Windows (x64)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container foot-grid">
+      <div>
+        <strong>CAN SERIES</strong> · <span data-i18n="foot_copy">Local-first native desktop instruments.</span>
+      </div>
+      <div class="foot-links">
+        <a href="https://github.com/canhe0305/CAN-PDF" target="_blank" rel="noreferrer">GitHub · CAN PDF</a>
+        <a href="https://github.com/canhe0305/CAN-WORD" target="_blank" rel="noreferrer">GitHub · CAN WORD</a>
+        <a href="https://github.com/canhe0305/CAN-TRANSLATION" target="_blank" rel="noreferrer">GitHub · CAN TRANSLATE</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const I18N = {
+      zh: {
+        nav_phil: "设计概念",
+        nav_inst: "三款器物",
+        nav_eco: "对等互联",
+        nav_spec: "技术规格",
+        hero_kicker: "LOCAL-FIRST DESKTOP SUITE · RUST NATIVE · MACOS & WINDOWS",
+        hero_title: "三件独立器物，<br />一套本地工作台。",
+        hero_lead: "CAN SERIES 由 CAN PDF、CAN WORD 与 CAN TRANSLATE 组成。每一款都可以单独下载、离线运行，不设账号门槛，也不附带中心管家；当你的电脑上安装了其中任意两款，它们便通过本地对等协议自动发现并协同工作。",
+        stage_pdf_role: "约 11 MB 原生离线 PDF 阅读、原位改字、签章与系统 OCR",
+        stage_word_role: "Markdown 权威内核与无损 DOCX 回写的原生写作排版器",
+        stage_tr_role: "单模型本地 GPU 翻译、原位截屏译与实时同声传译",
+        phil_title: "软件应当像器物，而不是租借的柜台。",
+        phil_desc: "当代桌面工具普遍滑向两个负担：动辄数百兆的浏览器壳子，以及必须登录云端才能触碰自己文件的订阅体系。CAN SERIES 选择回到本机秩序。",
+        phil_p1: "<strong>文件永远属于本地磁盘。</strong>没有强制账号、没有遥测埋点、没有把稿件静默上传到远端服务器的默认行为。断掉网络，阅读、排版、签章、OCR 与本地大模型翻译照常运转。",
+        phil_p2: "<strong>保持各自克制的边界。</strong>我们拒绝把 PDF、文字处理与大模型塞进一个臃肿的巨无霸套件。每款软件守住自己的体量与职责，共享同一套纸面中性视觉秩序（<code>#ededeb</code> / <code>#fdfdfc</code> / <code>#252724</code>），打开即直接面对文档本身。",
+        phil_p3: "<strong>静态合入协议，分发彻底独立。</strong>生态协同不依赖外置后台管家。每个二进制内部仅静态链接数十 KB 的对等协议层，装一个是一个，装两个即连通。",
+        mat_pdf_title: "纸浆与经纬 · CAN PDF",
+        mat_pdf_desc: "手工纸浆般的温润肌理与稳定经纬，对应定稿、批注、签章与长期归档的物理确定性。",
+        mat_word_title: "编织线缆与金属扣 · CAN WORD",
+        mat_word_desc: "多股线缆彼此穿插又被金属扣精准固定，象征将散落思绪编织为严谨结构，同时保真留存既有文档关系。",
+        mat_tr_title: "冷金属与绿织物的过渡 · CAN TRANSLATE",
+        mat_tr_desc: "两种异质材质在曲面中自然过渡，代表不同语言与媒介（文本、画面、语音）在本地算力中的无痕转译。",
+        inst_title: "三款独立器物",
+        inst_desc: "针对日常知识工作中最核心的三件事——阅览定稿、结构写作与跨语理解——各自独立演进，共用同一套工程纪律。",
+        pdf_tag: "11 MB 级纯本地离线 PDF 工作区",
+        pdf_sum: "直接复用操作系统原生 WebView、系统字体与离线 OCR 接口，彻底剥离 Chromium 与 Java 运行时。通过内存映射（mmap）顺畅处理大体积 PDF，将阅读、编辑、页面组织与签章收敛在安静的四模式工作区中。",
+        pdf_f1_t: "行级原位改字与字体子集化",
+        pdf_f1_d: "调用本机已安装字体并在 Rust 中完成 TrueType 子集嵌入，修改文字不破坏原有版面与体积。",
+        pdf_f2_t: "系统原生离线 OCR",
+        pdf_f2_d: "macOS 直调 Apple Vision，Windows 直调 WinRT OCR，扫描件识别无需下载数百兆模型。",
+        pdf_f3_t: "页面拼装与原子写盘",
+        pdf_f3_d: "支持合并、拆分、旋转、删页与电子签名，所有写盘操作先校验临时文件再原子替换。",
+        pdf_f4_t: "独立 CLI 与 MCP 接入",
+        pdf_f4_d: "内置 <code>canpdf</code> 二进制，暴露 7 项 <code>--json</code> 命令与 MCP <code>stdio</code> 工具供 Agent 直接调用。",
+        word_tag: "源码可控、原包保真的原生文档处理器",
+        word_sum: "以最小机制与故障隔离思想构建 Rust 文档内核。将可读的 Markdown 与兼容资源作为持久化权威，同时完整保留导入 DOCX 的原包与未知对象——未修改内容回写字节一致，局部修订只触及获准范围。",
+        word_f1_t: "单写者事务与版本化快照",
+        word_f1_d: "Rust 内核专注维护一致性、块级索引与有界历史，布局、导出与 AI 均运行在独立边界之外。",
+        word_f2_t: "严格保真的 DOCX 往返",
+        word_f2_d: "拒绝静默丢弃复杂表格、样式或未知 OOXML 关系；遇到可能损毁数据的冲突时明确阻断提示。",
+        word_f3_t: "独立分页与中文排版",
+        word_f3_d: "围绕分页、浮动、环绕与续排构建原生排版引擎，从底层兼顾中文 IME、CJK 标点与无障碍支持。",
+        word_f4_t: "与 PDF / 翻译自然衔接",
+        word_f4_d: "撰写定稿可直接导出并移交 CAN PDF 审阅签章，长文与双语段落可直接调用本地 CAN TRANSLATE。",
+        tr_tag: "本地优先 AI 翻译、原位截屏译与同声传译",
+        tr_sum: "采用单模型架构：本地文本翻译、原位截屏翻译与实时同声传译全部跑在同一个 Gemma 4 E2B（LiteRT-LM GPU）引擎上，无需叠加多套语音模型；同时也支持一键切换 DeepSeek、GLM、OpenAI、Anthropic 与 Ollama。",
+        tr_f1_t: "原位截屏翻译（⌘⇧S / Ctrl+Alt+S）",
+        tr_f1_d: "基于 ScreenCaptureKit 与 Apple Vision / WinRT 离线 OCR，无全屏切换动画，译文直接覆盖在原文位置。",
+        tr_f2_t: "系统音频与麦克风同声传译",
+        tr_f2_d: "支持本机系统内录与麦克风双源采集、VAD 智能断句与双语字幕悬浮条，离线即可应对会议与课程。",
+        tr_f3_t: "占位符保护与多文体模式",
+        tr_f3_d: "自动保护代码块、公式与 URL 不被破坏，提供直译、自然、学术、技术、忠实五种译文口径。",
+        tr_f4_t: "生态共享本地回环服务",
+        tr_f4_d: "运行时在 <code>127.0.0.1</code> 暴露带随机 Token 鉴权的 HTTP/SSE 接口，供 CAN PDF 与 CAN WORD 零冷启动复用模型。",
+        btn_download: "获取安装包",
+        btn_detail: "单品详情",
+        btn_repo: "查看仓库",
+        eco_title: "无管家的对等互联",
+        eco_desc: "三款软件共享一个极轻的静态协议层 <code>can-protocol</code>。不装中心客户端、不常驻额外守护进程，任意安装其中两款，即自动完成发现、鉴权与算力复用。",
+        tab_pdf_tr: "PDF 划词直连本地翻译",
+        tab_word_pdf: "Word 定稿移交 PDF 签章",
+        tab_cold: "未启动时的静默按需拉起",
+        tab_agent: "AI Agent 统一编排",
+        spec_title: "工程规格对照",
+        spec_desc: "以可验证的事实边界替代宣传口径。所有组件均为原生桌面编译，支持 macOS (Apple Silicon) 与 Windows x64。",
+        sp_col_item: "维度",
+        sp_r1: "核心底座",
+        sp_r2: "离线能力",
+        sp_r2_pdf: "100% 离线（含系统原生 OCR）",
+        sp_r2_word: "100% 离线（编辑、排版、DOCX 导出）",
+        sp_r2_tr: "本地 Gemma 4 离线 + 可选多云端路由",
+        sp_r3: "数据与凭证",
+        sp_r3_pdf: "本地磁盘原子写盘，无账号",
+        sp_r3_word: "Markdown 源码 + 原包保留",
+        sp_r3_tr: "本地 SQLite + 系统钥匙串 Keyring",
+        sp_r4: "生态接口",
+        sp_r5: "运行依赖",
+        sp_r5_pdf: "零额外依赖（复用系统 WebView）",
+        sp_r5_word: "零额外依赖（纯原生二进制）",
+        sp_r5_tr: "内置 LiteRT 运行时，按需下载模型",
+        sp_r6: "目标平台",
+        foot_copy: "本地优先的原生桌面文档与语言器物。"
+      },
+      en: {
+        nav_phil: "Philosophy",
+        nav_inst: "Instruments",
+        nav_eco: "Ecosystem",
+        nav_spec: "Specs",
+        hero_kicker: "LOCAL-FIRST DESKTOP SUITE · RUST NATIVE · MACOS & WINDOWS",
+        hero_title: "Three standalone instruments.<br />One local workspace.",
+        hero_lead: "CAN SERIES brings together CAN PDF, CAN WORD, and CAN TRANSLATE. Each app installs and runs offline on its own—no mandatory accounts, no central launcher daemon. Install any two, and they discover and connect to each other automatically.",
+        stage_pdf_role: "~11 MB native offline PDF reader, in-place editor, e-signature & OS OCR",
+        stage_word_role: "Markdown-authoritative native word processor with byte-faithful DOCX round-trip",
+        stage_tr_role: "Single-model local GPU translation, in-place snip OCR & live interpretation",
+        phil_title: "Software should feel like an instrument, not a rented counter.",
+        phil_desc: "Modern desktop tools drift toward two burdens: hundreds of megabytes of bundled browser shells, and subscriptions that gate access to your own files. CAN SERIES returns to local-first order.",
+        phil_p1: "<strong>Your files stay on your disk.</strong> No forced accounts, no telemetry, and no silent background uploads. Disconnect from the network and reading, typesetting, signing, OCR, and local model translation keep working.",
+        phil_p2: "<strong>Disciplined boundaries.</strong> Rather than fusing PDF, word processing, and LLMs into one bloated monolith, each app protects its own footprint while sharing a quiet paper palette (<code>#ededeb</code> / <code>#fdfdfc</code> / <code>#252724</code>).",
+        phil_p3: "<strong>Static protocol, independent distribution.</strong> Interoperability requires no external hub app. Each binary statically links a tiny peer protocol crate—install one for a focused tool, install two for seamless handoff.",
+        mat_pdf_title: "Pressed Pulp & Grid · CAN PDF",
+        mat_pdf_desc: "Tactile paper fiber and steady coordinates—representing finalized manuscripts, signatures, and archival permanence.",
+        mat_word_title: "Woven Cables & Clasps · CAN WORD",
+        mat_word_desc: "Interlaced strands anchored by metal clasps—weaving linear thought into clean structure while preserving legacy document integrity.",
+        mat_tr_title: "Cold Metal to Green Fabric · CAN TRANSLATE",
+        mat_tr_desc: "A seamless surface transition between contrasting materials—translating across languages and media locally.",
+        inst_title: "Three standalone instruments",
+        inst_desc: "Built independently around the three pillars of document work—archival review, structured writing, and cross-lingual comprehension.",
+        pdf_tag: "~11 MB pure local offline PDF workspace",
+        pdf_sum: "Reuses the OS WebView, installed system fonts, and native offline OCR—zero Chromium or Java runtime. Uses memory mapping (mmap) for large files inside a calm four-mode workspace.",
+        pdf_f1_t: "In-place text editing & font subsetting",
+        pdf_f1_d: "Reads OS-installed fonts and embeds TrueType subsets in Rust without breaking layout or inflating file size.",
+        pdf_f2_t: "OS-native offline OCR",
+        pdf_f2_d: "Calls Apple Vision on macOS and WinRT OCR on Windows directly—no extra hundred-megabyte OCR packs.",
+        pdf_f3_t: "Page assembly & atomic writes",
+        pdf_f3_d: "Merge, split, rotate, delete pages, and apply signatures with temp-file verification before atomic rename.",
+        pdf_f4_t: "Standalone CLI & MCP server",
+        pdf_f4_d: "Ships <code>canpdf</code> with 7 <code>--json</code> subcommands and MCP <code>stdio</code> tools for agent automation.",
+        word_tag: "Source-transparent native document processor",
+        word_sum: "Engineered with minimal-mechanism fault isolation in Rust. Markdown and companion assets serve as the authoritative model while preserving imported DOCX packages verbatim—untouched bytes stay identical.",
+        word_f1_t: "Single-writer transactions & snapshots",
+        word_f1_d: "The Rust core owns consistency, block indexes, and bounded history; layout, export, and AI stay strictly isolated.",
+        word_f2_t: "Strict DOCX round-trip fidelity",
+        word_f2_d: "Never silently drops complex tables or unknown OOXML relationships; blocks ambiguous writes explicitly.",
+        word_f3_t: "Native pagination & CJK typography",
+        word_f3_d: "Independent pagination, floats, and wrapping engineered from day one for Chinese IME, CJK rules, and accessibility.",
+        word_f4_t: "Natural handoff to PDF & Translate",
+        word_f4_d: "Send finalized layouts straight to CAN PDF for signing, or translate selections via local CAN TRANSLATE.",
+        tr_tag: "Local-first AI translation, snip OCR & live interpretation",
+        tr_sum: "Single-model architecture: text translation, in-place screenshot OCR translation, and real-time simultaneous interpretation all run on Gemma 4 E2B via LiteRT-LM GPU—plus optional routing to DeepSeek, GLM, OpenAI, Anthropic, and Ollama.",
+        tr_f1_t: "In-place screenshot translation (⌘⇧S)",
+        tr_f1_d: "ScreenCaptureKit + Apple Vision / WinRT OCR with zero macOS Space animations—overlays translations directly over source lines.",
+        tr_f2_t: "System audio & mic live interpretation",
+        tr_f2_d: "Captures system loopback audio or microphone input with VAD segmentation into a floating bilingual subtitle bar.",
+        tr_f3_t: "Placeholder protection & 5 modes",
+        tr_f3_d: "Preserves code spans, math formulas, and URLs verbatim across faithful, natural, academic, technical, and literal modes.",
+        tr_f4_t: "Shared local loopback service",
+        tr_f4_d: "Exposes a token-authenticated HTTP/SSE endpoint on <code>127.0.0.1</code> so CAN PDF and CAN WORD reuse the warmed GPU model.",
+        btn_download: "Download",
+        btn_detail: "Product Page",
+        btn_repo: "Repository",
+        eco_title: "Peer-to-peer, without a hub",
+        eco_desc: "All three apps statically link <code>can-protocol</code>. No external manager app, no extra background suite—install any two and they discover, authenticate, and share local compute automatically.",
+        tab_pdf_tr: "PDF Selection → Local Translate",
+        tab_word_pdf: "Word Draft → PDF Sign",
+        tab_cold: "On-demand Headless Launch",
+        tab_agent: "AI Agent Orchestration",
+        spec_title: "Technical specifications",
+        spec_desc: "Verifiable engineering boundaries across macOS (Apple Silicon / Intel) and Windows x64.",
+        sp_col_item: "Dimension",
+        sp_r1: "Core Stack",
+        sp_r2: "Offline Scope",
+        sp_r2_pdf: "100% offline (incl. OS-native OCR)",
+        sp_r2_word: "100% offline (edit, layout, DOCX export)",
+        sp_r2_tr: "Local Gemma 4 offline + optional cloud routing",
+        sp_r3: "Data & Secrets",
+        sp_r3_pdf: "Atomic local disk writes, no account",
+        sp_r3_word: "Markdown source + preserved OOXML package",
+        sp_r3_tr: "Local SQLite + OS Keyring credentials",
+        sp_r4: "Interoperability",
+        sp_r5: "Runtime Footprint",
+        sp_r5_pdf: "Zero extra runtime (uses OS WebView)",
+        sp_r5_word: "Zero extra runtime (pure native binary)",
+        sp_r5_tr: "Bundled LiteRT runtime, on-demand model",
+        sp_r6: "Platforms",
+        foot_copy: "Local-first native desktop instruments."
+      }
+    };
+
+    const FLOWS = {
+      "pdf-tr": {
+        nodes: ["pdf", "tr"],
+        head: "~/.can/runtime/can-translate.json → 127.0.0.1:17890",
+        zh: "在 CAN PDF 中划选段落后，客户端读取 ~/.can/runtime/can-translate.json 中的本地端口与 0600 权限随机 Token，直接复用 CAN TRANSLATE 内存中已预热的 Gemma 4 GPU 模型流式返回译文，切页断连即自动中止推理。",
+        en: "Selecting text in CAN PDF reads the loopback port and 0600-protected session token from ~/.can/runtime/can-translate.json, streaming directly from CAN TRANSLATE's warmed Gemma 4 GPU model. Flipping pages cancels in-flight inference.",
+        code: `POST http://127.0.0.1:17890/v1/translate/stream
+Authorization: Bearer <session-token>
+Content-Type: application/json
+
+{
+  "text": "The technical object exists in its recursivity.",
+  "source_language": "auto",
+  "target_language": "zh-CN",
+  "mode": "academic",
+  "priority": "high"
+}`
+      },
+      "word-pdf": {
+        nodes: ["word", "pdf"],
+        head: "~/.can/apps/can-pdf.json · Native Handoff",
+        zh: "在 CAN WORD 完成写作与分页排版后，导出定稿 PDF 并通过 ~/.can/apps/can-pdf.json 发现本机已安装的 CAN PDF，直接唤起对应窗口定位到指定页面进行批注、合并或电子签章。",
+        en: "After typesetting in CAN WORD, exporting a finalized PDF discovers the local CAN PDF binary via ~/.can/apps/can-pdf.json and hands off directly to the target page for review, merging, or signing.",
+        code: `{
+  "protocol": 1,
+  "id": "can-pdf",
+  "name": "CAN PDF",
+  "executable": "/Applications/CAN PDF.app/Contents/MacOS/can-pdf",
+  "url_scheme": "can-pdf",
+  "capabilities": ["read", "edit", "sign", "ocr"]
+}`
+      },
+      "cold-start": {
+        nodes: ["pdf", "word", "tr"],
+        head: "Zero-Hub Discovery · --headless Launch",
+        zh: "即使刚下载安装了 CAN TRANSLATE 却从未手动打开，CAN PDF 或 CAN WORD 也会在读取 ~/.can/apps/ 失败后自动回退扫描系统应用目录，以 --headless 参数在后台静默拉起服务，不弹主窗、不抢当前文档焦点。",
+        en: "Even if CAN TRANSLATE was installed but never manually opened, sibling apps fall back to OS app directory probing and spawn it silently with --headless—never stealing window focus from your active document.",
+        code: `1. read ~/.can/runtime/can-translate.json  -> miss
+2. discover ~/.can/apps/can-translate.json -> fallback /Applications/CAN TRANSLATE.app
+3. spawn("can-translate", ["--headless"])  -> binds 127.0.0.1:17890
+4. GET /v1/health -> { "ok": true, "data": { "ready": true } }`
+      },
+      "agent": {
+        nodes: ["pdf", "word", "tr"],
+        head: "CLI --json Envelope & MCP stdio (2024-11-05)",
+        zh: "除了桌面端对等互联，全系列对外暴露一致的 --json 信封结构与 MCP stdio 工具。本地 AI Agent 可以直接组合调用抽取、排版与翻译，形成可复现的离线文档流水线。",
+        en: "Beyond desktop peering, every tool exposes a uniform --json CLI envelope and MCP stdio server, allowing local AI agents to compose extraction, typesetting, and translation pipelines offline.",
+        code: `# Pipe PDF extraction directly into local translation
+canpdf text paper.pdf --pages 1-2 \\
+  | cantranslate translate --to zh-CN --mode academic --json
+
+# Unified envelope
+{ "ok": true, "command": "translate", "data": { "translated_text": "..." }, "error": null }`
+      }
+    };
+
+    let currentLang = "zh";
+    let currentFlow = "pdf-tr";
+
+    function renderLang() {
+      const dict = I18N[currentLang];
+      document.documentElement.lang = currentLang === "zh" ? "zh-CN" : "en";
+      document.querySelectorAll("[data-i18n]").forEach((el) => {
+        const key = el.getAttribute("data-i18n");
+        if (dict[key]) el.innerHTML = dict[key];
+      });
+      document.getElementById("langToggle").textContent = currentLang === "zh" ? "EN" : "中文";
+      renderFlow();
+    }
+
+    function renderFlow() {
+      const f = FLOWS[currentFlow];
+      ["pdf", "word", "tr"].forEach((id) => {
+        const node = document.getElementById("node-" + id);
+        if (node) node.classList.toggle("lit", f.nodes.includes(id));
+      });
+      document.getElementById("ecoNote").textContent = currentLang === "zh" ? f.zh : f.en;
+      document.getElementById("ecoCodeHead").textContent = f.head;
+      document.getElementById("ecoCodeBody").textContent = f.code;
+    }
+
+    document.getElementById("langToggle").addEventListener("click", () => {
+      currentLang = currentLang === "zh" ? "en" : "zh";
+      renderLang();
+    });
+
+    document.querySelectorAll(".eco-tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".eco-tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentFlow = btn.getAttribute("data-flow");
+        renderFlow();
+      });
+    });
+
+    renderLang();
+  </script>
+</body>
+</html>

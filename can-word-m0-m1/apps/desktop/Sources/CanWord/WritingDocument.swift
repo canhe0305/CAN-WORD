@@ -592,6 +592,7 @@ final class WritingDocument: NSDocument, NSTextViewDelegate, NSToolbarDelegate, 
         window.appearance = NSAppearance(named: .aqua)
         window.toolbarStyle = .unifiedCompact
         window.titleVisibility = .hidden
+        window.isMovableByWindowBackground = true
         window.tabbingMode = .disallowed
         window.center()
 

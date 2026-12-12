@@ -1,4 +1,4 @@
-# Can.word 任务清单
+# Can.word 任务清单![[film-production-pipeline.skill]]
 
 [白皮书](docs/spec-v0.3/WHITEPAPER.md) 和 [GATES](docs/spec-v0.3/GATES.md) 定义最终范围及通过条件。当前没有关闭 M0 或 M1 阶段验收。
 
