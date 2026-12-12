@@ -115,6 +115,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        CanSuiteRegistration.registerInBackground()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
             NSApp.activate(ignoringOtherApps: true)
             if self.workspace.hasPendingOrOpenDocuments {

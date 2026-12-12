@@ -1,5 +1,13 @@
 # Can.word 开发记录
 
+## 2026-12-12 · 接入 CAN 系列：`canword text`、`canword mcp` 与 `~/.can/apps` 注册
+
+- **`canword text <docx|md|项目目录> [--json]`（[text.rs](crates/cli/src/text.rs)）**：只读提取纯文本。默认直接输出文本，便于 `canword text a.docx | cantranslate translate --to en`；加 `--json` 输出含 `text`、`sourceHash`、`blocks`、`chars` 的报告。块之间空一行，表格单元格以制表符分隔，列表每项一行；图片、不透明与不支持的对象跳过。失败时文本模式写 stderr、退出码 1。这是唯一默认不输出 JSON 的命令。
+- **`canword mcp`（[mcp.rs](crates/cli/src/mcp.rs)）**：MCP stdio（JSON-RPC 2.0，`2024-11-05`），无新增依赖。工具 `word_extract_text`、`word_outline`、`word_stats`、`word_inspect`、`word_import_docx`、`word_export`，名称遵循 CAN 系列「能力 ID 的 `.` 换成 `_`」规则。失败返回 `isError: true` 与 `structuredContent { code, message, retryable }`：路径不存在或参数错误为 `INVALID_REQUEST`，输出已存在（`PublishError`）或 revision 冲突为 `CONFLICT`，其他为 `INTERNAL_ERROR`。写入类工具只创建新路径。
+- **CAN 系列注册（[CanSuiteRegistration.swift](apps/desktop/Sources/CanWord/CanSuiteRegistration.swift)）**：桌面端 `applicationDidFinishLaunching` 在后台写 `~/.can/apps/can-word.json`（`CAN_SUITE_HOME` 可覆盖 `~/.can`），格式与 CAN-TRANSLATION `can-protocol` 的 `AppManifest` 一致。只有在主程序旁找到 `canword` CLI 时才填写 `cli` 与 6 项能力；默认 `.app` 不含 CLI（保持体积），此时只登记已安装。
+- **实测（macOS 26.3.1 arm64，rustc 1.96.0）**：`cargo test --offline -p can-cli` 通过（单元 8 项、`revisions` 4 项、`roundtrip` 11 项，另 1 项原本忽略）；`cargo clippy --offline -p can-cli --all-targets` 无告警；`canword text examples/example.docx` 输出 5 块 58 字；对导入项目目录同样可读；不存在路径退出码 1。MCP 以真实 stdio 会话验证 `initialize`、通知不回应、`word_extract_text` 成功，以及导出到已存在的 `examples/example.docx` 返回 `CONFLICT`。注册代码单独编译执行，验证无 CLI 时 `capabilities` 为空、有 CLI 时写入 6 项；`swift build -c debug` 通过。
+- **未测**：未启动桌面 App 实机写入注册文件；未与本地模型实际跑通 `canword text | cantranslate translate`（已确认 `cantranslate translate` 省略文本时读取 stdin）；Windows 未测。Bundle ID 仍为 `org.canword.desktop`（CAN 系列约定为 `app.can.word`，更改会影响偏好与签名标识，暂不改）。
+
 ## 2026-12-06 · 补齐 macOS 文件关联协议、冷启动队列、非 iCloud 签名安装与 `/Applications` 登记
 
 - **补齐文件类型关联与自定义协议（[Info.plist](apps/desktop/Info.plist)）**：

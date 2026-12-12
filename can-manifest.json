@@ -1,0 +1,52 @@
+{
+  "$schema": "https://can-suite.dev/schemas/can-manifest.v1.json",
+  "id": "can-word",
+  "name": "CAN WORD",
+  "version": "0.0.1",
+  "suite": "CAN",
+  "role": "word-processor",
+  "tagline": "离线优先的原生文字处理与排版，Markdown 为权威模型，原生读写 .docx",
+  "code_root": "can-word-m0-m1",
+  "entry_docs": {
+    "agent_guide": "can-word-m0-m1/AGENTS.md",
+    "readme": "can-word-m0-m1/README.md",
+    "development_log": "can-word-m0-m1/DEVELOPMENT.md"
+  },
+  "capabilities": [
+    { "id": "word.extract_text", "cli": "canword text <docx|md|project/> [--json]", "mcp_tool": "word_extract_text" },
+    { "id": "word.outline", "cli": "canword outline <document.md>", "mcp_tool": "word_outline" },
+    { "id": "word.stats", "cli": "canword stats <document.md>", "mcp_tool": "word_stats" },
+    { "id": "word.inspect", "cli": "canword inspect <docx|project/>", "mcp_tool": "word_inspect" },
+    { "id": "word.import_docx", "cli": "canword import <in.docx> --out <new-project/>", "mcp_tool": "word_import_docx" },
+    { "id": "word.export", "cli": "canword export <project/> --format docx --mode strict --out <new.docx>", "mcp_tool": "word_export" }
+  ],
+  "cli": {
+    "binary": "canword",
+    "bundled_in_app": false,
+    "build": "cargo build --release -p can-cli （在 can-word-m0-m1/ 内）",
+    "output": "JSON 报告（text 子命令默认输出纯文本）",
+    "exit_codes": { "0": "ok", "1": "error", "3": "conflict" }
+  },
+  "mcp": {
+    "transport": "stdio",
+    "protocol_version": "2024-11-05",
+    "command": ["canword", "mcp"],
+    "tools": ["word_extract_text", "word_outline", "word_stats", "word_inspect", "word_import_docx", "word_export"]
+  },
+  "registration": {
+    "app_manifest": "~/.can/apps/can-word.json",
+    "written_by": "can-word-m0-m1/apps/desktop/Sources/CanWord/CanSuiteRegistration.swift（桌面端每次启动）",
+    "note": "仅当 canword CLI 位于主程序旁时才声明 cli 与能力"
+  },
+  "inter_app_pipelines": [
+    {
+      "name": "word-to-translation",
+      "to": "can-translate",
+      "example": "canword text document.docx | cantranslate translate --to en --mode natural"
+    }
+  ],
+  "platforms": {
+    "macos": { "desktop": true, "arch": "arm64" },
+    "windows": { "desktop": false, "note": "CLI 可交叉编译，原生未测" }
+  }
+}

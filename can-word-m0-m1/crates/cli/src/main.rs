@@ -1,6 +1,8 @@
+mod mcp;
 mod project;
 mod revisions;
 mod storage;
+mod text;
 
 use can_format::{Document, Inline, Kind, MAX_MARKDOWN};
 use can_ooxml::Result;
@@ -24,9 +26,11 @@ const HELP: &str = "Can.word headless conversion prototype
   canword inspect input.docx|project/ [--json]
   canword outline document.md [--json]
   canword stats document.md [--json]
+  canword text input.docx|document.md|project/ [--json]
+  canword mcp                  (MCP JSON-RPC 2.0 over stdio)
   canword plugins <plugins-dir> [--json]
 
-Reports are JSON. Output paths must be new.";
+Reports are JSON (except `text`, which prints plain text unless --json). Output paths must be new.";
 
 fn main() {
     let mut args = std::env::args_os().skip(1);
@@ -38,6 +42,12 @@ fn main() {
     if matches!(operation, "-h" | "--help" | "help") {
         println!("{HELP}");
         return;
+    }
+    if operation == "text" {
+        std::process::exit(text::cli(args));
+    }
+    if operation == "mcp" {
+        std::process::exit(mcp::run_stdio());
     }
     let mode = if operation == "format" {
         "canonical"

@@ -34,6 +34,19 @@ Windows 原生构建使用 `target\release\canword.exe`。CLI 输出 JSON，转�
 
 已导入的目录同时保存 `document.md`、提取的 `assets/` 和 `.can/` 原始包及映射。无改动回写复制原始 DOCX。当前局部回写支持能定位到单一 XML 文本节点的纯文本改动，保留非目标 XML 字节和其它包部件。未映射对象继续由原包保存，严格模式会阻断难以确认的数据变动。百分比图片输出为当前页面宽度解析后的尺寸，CLI 带有动态布局诊断。
 
+## CAN 系列接入
+
+```sh
+# 提取纯文本（默认输出文本本身，可接管道；--json 输出报告）
+target/release/canword text examples/example.docx
+target/release/canword text examples/example.docx | cantranslate translate --to en
+
+# MCP 服务（JSON-RPC 2.0 over stdio）
+target/release/canword mcp
+```
+
+MCP 工具：`word_extract_text`、`word_outline`、`word_stats`、`word_inspect`、`word_import_docx`、`word_export`。桌面端启动时写入 `~/.can/apps/can-word.json`，供 CAN HUB 发现；机器可读描述见仓库根目录的 [can-manifest.json](../can-manifest.json)。能力命名与错误码遵循 CAN-HUB `docs/series/CAPABILITIES.md`。
+
 ## 格式化 Markdown
 
 ```sh
